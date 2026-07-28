@@ -3,6 +3,7 @@ param(
     [string]$RemoteHost,
     [string]$RemoteUser = "root",
     [string]$SshKeyPath,
+    [string]$AppUser = "admin",
     [switch]$DryRun
 )
 
@@ -13,6 +14,10 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $workRoot = Join-Path ([System.IO.Path]::GetTempPath()) "iwanttoken-outreach-$timestamp"
 $archivePath = Join-Path $workRoot "iwanttoken-outreach-$timestamp.tar"
+
+if ($AppUser -notmatch "^[a-z_][a-z0-9_-]*[$]?$") {
+    throw "AppUser is not a valid Linux account name."
+}
 
 function Invoke-Checked {
     param(
@@ -206,6 +211,12 @@ if ($SshKeyPath) {
 
 $remoteTarget = "$RemoteUser@$RemoteHost"
 $remoteArchive = "/tmp/iwanttoken-outreach-$timestamp.tar"
+$identityCheck = "getent passwd '$AppUser' >/dev/null && getent group '$AppUser' >/dev/null"
+& ssh @sshArgs $remoteTarget $identityCheck
+if ($LASTEXITCODE -ne 0) {
+    throw "Remote application user or matching group does not exist: $AppUser"
+}
+
 & scp @scpArgs $package "${remoteTarget}:$remoteArchive"
 if ($LASTEXITCODE -ne 0) {
     throw "Upload failed."
@@ -216,6 +227,8 @@ set -Eeuo pipefail
 
 timestamp="$1"
 archive="$2"
+app_user="$3"
+app_group="$app_user"
 live_dir="/home/ubuntu/stripe-fulfillment"
 release_dir="/home/ubuntu/stripe-fulfillment.release-$timestamp"
 previous_dir="/home/ubuntu/stripe-fulfillment.previous-$timestamp"
@@ -227,6 +240,9 @@ portal_unit_new="/etc/systemd/system/stripe-fulfillment.service.new-$timestamp"
 outreach_unit_new="/etc/systemd/system/iwanttoken-outreach.service.new-$timestamp"
 outreach_timer_new="/etc/systemd/system/iwanttoken-outreach.timer.new-$timestamp"
 swapped=0
+
+getent passwd "$app_user" >/dev/null
+getent group "$app_group" >/dev/null
 
 cleanup() {
   rm -f "$archive"
@@ -285,22 +301,29 @@ do
 done
 
 rm -rf "$stage_dir" "$release_dir"
-install -d -m 0750 -o ubuntu -g ubuntu "$stage_dir" "$release_dir"
+install -d -m 0750 -o "$app_user" -g "$app_group" "$stage_dir" "$release_dir"
 tar -xf "$archive" -C "$stage_dir"
 cp -a "$stage_dir/portal/." "$release_dir/"
-install -d -m 0755 -o ubuntu -g ubuntu "$release_dir/assets"
-install -m 0644 -o ubuntu -g ubuntu \
+install -d -m 0755 -o "$app_user" -g "$app_group" "$release_dir/assets"
+install -m 0644 -o "$app_user" -g "$app_group" \
   "$stage_dir/assets/outreach/iwanttoken-b2b-poster-concept.png" \
   "$release_dir/assets/iwanttoken-b2b-poster.png"
-chown -R ubuntu:ubuntu "$release_dir"
+chown -R "${app_user}:${app_group}" "$release_dir"
 
-runuser -u ubuntu -- python3 -m venv "$release_dir/.venv"
+runuser -u "$app_user" -- python3 -m venv "$release_dir/.venv"
 "$release_dir/.venv/bin/pip" install --disable-pip-version-check --requirement "$release_dir/requirements.txt"
 "$release_dir/.venv/bin/python" -m py_compile "$release_dir"/*.py
 
-install -m 0644 -o ubuntu -g ubuntu "$stage_dir/site/index.html" "$site_new"
-install -d -m 0755 -o ubuntu -g ubuntu /home/ubuntu/iwanttoken-outreach-admin
-install -m 0644 -o ubuntu -g ubuntu "$stage_dir/outreach-admin/index.html" "$admin_new"
+install -m 0644 -o "$app_user" -g "$app_group" "$stage_dir/site/index.html" "$site_new"
+install -d -m 0755 -o "$app_user" -g "$app_group" /home/ubuntu/iwanttoken-outreach-admin
+install -m 0644 -o "$app_user" -g "$app_group" "$stage_dir/outreach-admin/index.html" "$admin_new"
+for service_unit in \
+  "$stage_dir/deploy/stripe-fulfillment.service" \
+  "$stage_dir/deploy/iwanttoken-outreach.service"
+do
+  sed -i -E "s/^User=.*/User=$app_user/" "$service_unit"
+  sed -i -E "s/^Group=.*/Group=$app_group/" "$service_unit"
+done
 install -m 0644 "$stage_dir/deploy/stripe-fulfillment.service" "$portal_unit_new"
 install -m 0644 "$stage_dir/deploy/iwanttoken-outreach.service" "$outreach_unit_new"
 install -m 0644 "$stage_dir/deploy/iwanttoken-outreach.timer" "$outreach_timer_new"
@@ -335,7 +358,7 @@ mv "$admin_new" /home/ubuntu/iwanttoken-outreach-admin/index.html
 mv "$portal_unit_new" /etc/systemd/system/stripe-fulfillment.service
 mv "$outreach_unit_new" /etc/systemd/system/iwanttoken-outreach.service
 mv "$outreach_timer_new" /etc/systemd/system/iwanttoken-outreach.timer
-chown -R ubuntu:ubuntu "$live_dir"
+chown -R "${app_user}:${app_group}" "$live_dir"
 
 systemctl daemon-reload
 systemctl disable --now iwanttoken-outreach.timer
@@ -351,7 +374,7 @@ trap - ERR
 printf 'Deployment %s completed; outreach timer remains disabled.\n' "$timestamp"
 '@
 
-$remoteScript | & ssh @sshArgs $remoteTarget "bash -s -- '$timestamp' '$remoteArchive'"
+$remoteScript | & ssh @sshArgs $remoteTarget "bash -s -- '$timestamp' '$remoteArchive' '$AppUser'"
 if ($LASTEXITCODE -ne 0) {
     throw "Remote deployment failed."
 }

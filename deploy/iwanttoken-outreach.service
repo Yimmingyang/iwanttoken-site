@@ -5,7 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=ubuntu
+User=admin
+Group=admin
 WorkingDirectory=/home/ubuntu/stripe-fulfillment
 EnvironmentFile=/home/ubuntu/stripe-fulfillment/env
 ExecStart=/home/ubuntu/stripe-fulfillment/.venv/bin/python /home/ubuntu/stripe-fulfillment/outreach_worker.py --mode production --once

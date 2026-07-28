@@ -5,6 +5,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "deploy-outreach.ps1"
 SERVICE = ROOT / "deploy" / "stripe-fulfillment.service"
+WORKER_SERVICE = ROOT / "deploy" / "iwanttoken-outreach.service"
 
 
 def _script() -> str:
@@ -15,16 +16,50 @@ def _service() -> str:
     return SERVICE.read_text(encoding="utf-8")
 
 
+def _worker_service() -> str:
+    return WORKER_SERVICE.read_text(encoding="utf-8")
+
+
 def test_deploy_script_is_parameterized_and_contains_no_credentials():
     source = _script()
 
-    for parameter in ("RemoteHost", "RemoteUser", "SshKeyPath", "DryRun"):
+    for parameter in ("RemoteHost", "RemoteUser", "SshKeyPath", "AppUser", "DryRun"):
         assert re.search(rf"\${parameter}\b", source)
 
     ipv4_literals = set(re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", source))
     assert ipv4_literals <= {"127.0.0.1"}
     assert not re.search(r"(?i)\b(?:passwd|pwd|secret)\s*=", source)
     assert "sshpass" not in source.lower()
+
+
+def test_app_user_defaults_to_admin_and_is_verified_before_upload():
+    source = _script()
+
+    assert re.search(r'\[string\]\$AppUser\s*=\s*"admin"', source)
+    assert "getent passwd" in source
+    assert "getent group" in source
+    assert "Remote application user or matching group does not exist" in source
+    assert source.index("getent passwd") < source.index("& scp")
+
+
+def test_remote_ownership_and_runuser_use_the_parameterized_identity():
+    source = _script()
+
+    for forbidden in (
+        "-o ubuntu",
+        "-g ubuntu",
+        "ubuntu:ubuntu",
+        "runuser -u ubuntu",
+    ):
+        assert forbidden not in source
+
+    assert 'app_user="$3"' in source
+    assert 'app_group="$app_user"' in source
+    assert '-o "$app_user" -g "$app_group"' in source
+    assert 'chown -R "${app_user}:${app_group}"' in source
+    assert 'runuser -u "$app_user"' in source
+    assert 's/^User=.*/User=$app_user/' in source
+    assert 's/^Group=.*/Group=$app_group/' in source
 
 
 def test_dry_run_runs_verification_and_packages_before_any_remote_command():
@@ -125,8 +160,8 @@ def test_deploy_builds_venv_validates_before_restart_and_keeps_timer_disabled():
 def test_portal_service_uses_venv_unprivileged_user_and_hardening():
     source = _service()
 
-    assert "User=ubuntu" in source
-    assert "Group=ubuntu" in source
+    assert "User=admin" in source
+    assert "Group=admin" in source
     assert "WorkingDirectory=/home/ubuntu/stripe-fulfillment" in source
     assert "EnvironmentFile=/home/ubuntu/stripe-fulfillment/env" in source
     assert (
@@ -138,3 +173,17 @@ def test_portal_service_uses_venv_unprivileged_user_and_hardening():
     assert "ProtectSystem=strict" in source
     assert "ReadWritePaths=/home/ubuntu/stripe-fulfillment" in source
     assert "Restart=on-failure" in source
+
+
+def test_worker_service_uses_the_same_default_identity_and_existing_paths():
+    source = _worker_service()
+
+    assert "User=admin" in source
+    assert "Group=admin" in source
+    assert "User=ubuntu" not in source
+    assert "WorkingDirectory=/home/ubuntu/stripe-fulfillment" in source
+    assert "EnvironmentFile=/home/ubuntu/stripe-fulfillment/env" in source
+    assert (
+        "ExecStart=/home/ubuntu/stripe-fulfillment/.venv/bin/python "
+        "/home/ubuntu/stripe-fulfillment/outreach_worker.py --mode production --once"
+    ) in source
