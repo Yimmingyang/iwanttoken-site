@@ -206,10 +206,59 @@ def test_post_swap_systemd_verify_uses_final_units_before_restart_and_health():
         "mv \"$portal_unit_new\" /etc/systemd/system/stripe-fulfillment.service"
     )
     restart = source.index("systemctl restart stripe-fulfillment.service", post_verify)
-    health = source.index("http://127.0.0.1:8787/health", restart)
+    readiness = source.index("\nwait_for_portal_readiness\n", restart)
 
-    assert final_unit_install < daemon_reload < post_verify < restart < health
+    assert final_unit_install < daemon_reload < post_verify < restart < readiness
     assert source.index("swapped=1") < final_unit_install
+
+
+def test_portal_readiness_uses_a_bounded_condition_loop_after_restart():
+    source = _script()
+
+    function_start = source.index("wait_for_portal_readiness()")
+    function_end = source.index("\n}\n", function_start) + 3
+    readiness = source[function_start:function_end]
+
+    assert "max_attempts=30" in readiness
+    assert 'while [ "$attempt" -le "$max_attempts" ]' in readiness
+    assert (
+        "curl --fail --silent --show-error --connect-timeout 2 --max-time 5 "
+        "http://127.0.0.1:8787/health"
+    ) in readiness
+    assert "--retry" not in readiness
+    assert 'attempt=$((attempt + 1))' in readiness
+    assert 'sleep "$delay_seconds"' in readiness
+
+    restart = source.rindex("systemctl restart stripe-fulfillment.service")
+    wait_call = source.index("wait_for_portal_readiness", restart)
+    success_commit = source.index("swapped=0", wait_call)
+    assert restart < wait_call < success_commit
+
+
+def test_readiness_failure_and_timeout_emit_status_and_journal_diagnostics():
+    source = _script()
+
+    assert "emit_portal_diagnostics()" in source
+    assert "systemctl status --no-pager --full stripe-fulfillment.service" in source
+    assert (
+        "journalctl --unit stripe-fulfillment.service "
+        "--lines 100 --no-pager"
+    ) in source
+
+    function_start = source.index("wait_for_portal_readiness()")
+    function_end = source.index("\n}\n", function_start) + 3
+    readiness = source[function_start:function_end]
+    state_check = readiness.index(
+        'service_state="$(systemctl is-active stripe-fulfillment.service || true)"'
+    )
+    terminal_case = readiness.index("failed|inactive)", state_check)
+    immediate_diagnostics = readiness.index("emit_portal_diagnostics", terminal_case)
+    sleep = readiness.index('sleep "$delay_seconds"', immediate_diagnostics)
+    timeout = readiness.index("Timed out waiting for portal readiness", sleep)
+    timeout_diagnostics = readiness.index("emit_portal_diagnostics", timeout)
+
+    assert state_check < terminal_case < immediate_diagnostics < sleep
+    assert sleep < timeout < timeout_diagnostics
 
 
 def test_portal_service_uses_venv_unprivileged_user_and_hardening():

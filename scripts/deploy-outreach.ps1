@@ -250,6 +250,43 @@ cleanup() {
   rm -rf "$stage_dir"
 }
 
+emit_portal_diagnostics() {
+  systemctl status --no-pager --full stripe-fulfillment.service >&2 || true
+  journalctl --unit stripe-fulfillment.service --lines 100 --no-pager >&2 || true
+}
+
+wait_for_portal_readiness() {
+  max_attempts=30
+  delay_seconds=2
+  attempt=1
+
+  while [ "$attempt" -le "$max_attempts" ]; do
+    if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 http://127.0.0.1:8787/health \
+      >/dev/null 2>&1
+    then
+      return 0
+    fi
+
+    service_state="$(systemctl is-active stripe-fulfillment.service || true)"
+    case "$service_state" in
+      failed|inactive)
+        printf 'Portal entered terminal state %s before becoming ready.\n' "$service_state" >&2
+        emit_portal_diagnostics
+        return 1
+        ;;
+    esac
+
+    if [ "$attempt" -lt "$max_attempts" ]; then
+      sleep "$delay_seconds"
+    fi
+    attempt=$((attempt + 1))
+  done
+
+  printf 'Timed out waiting for portal readiness after %s attempts.\n' "$max_attempts" >&2
+  emit_portal_diagnostics
+  return 1
+}
+
 rollback() {
   status=$?
   set +e
@@ -379,10 +416,8 @@ systemd-analyze verify \
   /etc/systemd/system/iwanttoken-outreach.service \
   /etc/systemd/system/iwanttoken-outreach.timer
 systemctl restart stripe-fulfillment.service
-systemctl is-active --quiet stripe-fulfillment.service
 test "$(systemctl is-enabled iwanttoken-outreach.timer 2>/dev/null || true)" != "enabled"
-curl --fail --silent --show-error --retry 5 --retry-delay 2 \
-  http://127.0.0.1:8787/health >/dev/null
+wait_for_portal_readiness
 
 swapped=0
 cleanup
