@@ -1,0 +1,22 @@
+[Unit]
+Description=IWantToken overseas outreach worker
+After=network-online.target stripe-fulfillment.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/stripe-fulfillment
+EnvironmentFile=/home/ubuntu/stripe-fulfillment/env
+ExecStart=/home/ubuntu/stripe-fulfillment/.venv/bin/python /home/ubuntu/stripe-fulfillment/outreach_worker.py --mode production --once
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/home/ubuntu/stripe-fulfillment
