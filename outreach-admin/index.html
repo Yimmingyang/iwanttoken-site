@@ -1,0 +1,1293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>IWantToken Outreach</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <style>
+    :root {
+      --canvas: #f3f0e8;
+      --surface: #fbfaf6;
+      --surface-strong: #ffffff;
+      --ink: #141915;
+      --muted: #6b706b;
+      --line: #d8d7cf;
+      --line-strong: #b7bbb2;
+      --green: #174c3b;
+      --green-dark: #0d3328;
+      --green-soft: #e2eee8;
+      --amber: #a26014;
+      --amber-soft: #f5e8d4;
+      --red: #9a342c;
+      --red-soft: #f6e3df;
+      --shadow: 0 10px 30px rgba(22, 31, 26, 0.08);
+      --sidebar: 224px;
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--canvas); }
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(rgba(23, 76, 59, 0.035) 1px, transparent 1px),
+        var(--canvas);
+      background-size: 100% 32px;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: 0.45; }
+    [hidden] { display: none !important; }
+    svg { width: 17px; height: 17px; stroke-width: 1.8; }
+    .fallback-icon {
+      width: 17px;
+      height: 17px;
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      font-style: normal;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: var(--sidebar) minmax(0, 1fr);
+    }
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--sidebar);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      color: #f5f1e7;
+      background: #111914;
+      border-right: 1px solid #26332c;
+    }
+    .brand {
+      height: 74px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      border-bottom: 1px solid #2c3932;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      color: #122219;
+      background: #dbe7d0;
+      border-radius: 4px;
+    }
+    .brand strong { display: block; font-size: 14px; letter-spacing: 0; }
+    .brand span { display: block; margin-top: 2px; color: #aeb9b2; font-size: 11px; }
+    .nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 10px;
+    }
+    .nav-label {
+      padding: 8px 10px 6px;
+      color: #819087;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .nav-button {
+      width: 100%;
+      min-height: 40px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      color: #cbd3ce;
+      background: transparent;
+      border: 0;
+      border-radius: 4px;
+      text-align: left;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    .nav-button:hover { background: #1a2921; color: #fff; }
+    .nav-button.active {
+      color: #fff;
+      background: #214b3b;
+      box-shadow: inset 3px 0 #b5d2bf;
+    }
+    .nav-button .count {
+      margin-left: auto;
+      min-width: 21px;
+      padding: 2px 6px;
+      color: #dbe4df;
+      background: #2f3d35;
+      border-radius: 10px;
+      font-size: 10px;
+      text-align: center;
+    }
+    .sidebar-foot {
+      padding: 14px 16px 18px;
+      border-top: 1px solid #2c3932;
+    }
+    .system-state {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #b8c4bd;
+      font-size: 12px;
+    }
+    .state-dot {
+      width: 8px;
+      height: 8px;
+      flex: none;
+      border-radius: 50%;
+      background: #7f8b84;
+      box-shadow: 0 0 0 3px rgba(127, 139, 132, 0.14);
+    }
+    .state-dot.live { background: #88c49f; box-shadow: 0 0 0 3px rgba(136, 196, 159, 0.14); }
+    .state-dot.paused { background: #d69448; box-shadow: 0 0 0 3px rgba(214, 148, 72, 0.14); }
+
+    .main {
+      grid-column: 2;
+      min-width: 0;
+      padding: 0 28px 40px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      min-height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(243, 240, 232, 0.94);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(12px);
+    }
+    .title h1 { margin: 0; font-size: 21px; letter-spacing: 0; }
+    .title p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .button {
+      min-height: 36px;
+      padding: 0 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      font-weight: 650;
+      font-size: 12px;
+    }
+    .button:hover { background: #fff; border-color: #90968e; }
+    .button.primary { color: #fff; background: var(--green); border-color: var(--green); }
+    .button.primary:hover { background: var(--green-dark); }
+    .button.danger { color: var(--red); border-color: #d6aaa5; background: #fff9f8; }
+    .icon-button {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+    }
+    .page {
+      display: none;
+      padding-top: 24px;
+      animation: enter 180ms ease both;
+    }
+    .page.active { display: block; }
+    @keyframes enter {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .section-heading {
+      margin-bottom: 14px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .section-heading h2 { margin: 0; font-size: 17px; }
+    .section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .field {
+      height: 36px;
+      min-width: 180px;
+      padding: 0 10px;
+      color: var(--ink);
+      background: var(--surface-strong);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      outline: none;
+    }
+    .field:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(23, 76, 59, 0.1); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(118px, 1fr));
+      border: 1px solid var(--line);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .metric {
+      min-width: 0;
+      padding: 17px 16px;
+      border-right: 1px solid var(--line);
+    }
+    .metric:last-child { border-right: 0; }
+    .metric-label { color: var(--muted); font-size: 11px; }
+    .metric-value { margin-top: 8px; font-size: 24px; font-weight: 760; line-height: 1; }
+    .metric-note { margin-top: 7px; color: var(--muted); font-size: 10px; }
+
+    .ops-grid {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.7fr);
+      gap: 18px;
+    }
+    .panel {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+    }
+    .panel-head {
+      min-height: 48px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel-head h3 { margin: 0; font-size: 13px; }
+    .panel-head span { color: var(--muted); font-size: 11px; }
+    .run-status {
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+    }
+    .status-row strong { font-variant-numeric: tabular-nums; }
+    .progress {
+      height: 5px;
+      overflow: hidden;
+      background: #e3e3dc;
+      border-radius: 3px;
+    }
+    .progress span { display: block; height: 100%; background: var(--green); }
+
+    .table-wrap { width: 100%; overflow: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    th {
+      height: 38px;
+      padding: 0 12px;
+      color: #737870;
+      background: #f4f3ed;
+      border-bottom: 1px solid var(--line);
+      font-size: 10px;
+      text-align: left;
+      text-transform: uppercase;
+    }
+    td {
+      height: 46px;
+      padding: 7px 12px;
+      border-bottom: 1px solid #e4e3dc;
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #f7f7f2; }
+    .table-link {
+      padding: 0;
+      color: var(--ink);
+      background: transparent;
+      border: 0;
+      font-weight: 720;
+      text-align: left;
+    }
+    .table-link:hover { color: var(--green); text-decoration: underline; }
+    .cell-muted { color: var(--muted); }
+    .empty {
+      min-height: 170px;
+      padding: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      text-align: center;
+    }
+    .empty svg { width: 24px; height: 24px; margin-bottom: 8px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 7px;
+      border: 1px solid #bcd5c9;
+      color: var(--green);
+      background: var(--green-soft);
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge.warning { color: #79470c; background: var(--amber-soft); border-color: #e0be90; }
+    .badge.danger { color: var(--red); background: var(--red-soft); border-color: #dfbbb6; }
+    .badge.neutral { color: #626760; background: #efefe9; border-color: #d3d4cd; }
+    .review-row { background: #fff8ed; }
+    .review-row:hover { background: #fff4e2; }
+    .review-flag {
+      padding-left: 9px;
+      border-left: 3px solid var(--amber);
+    }
+
+    .chart {
+      min-height: 230px;
+      padding: 20px 18px 14px;
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    .bar-group {
+      flex: 1;
+      min-width: 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .bar-value { font-size: 10px; color: var(--muted); }
+    .bar-track {
+      width: min(34px, 80%);
+      height: 150px;
+      display: flex;
+      align-items: flex-end;
+      background: #ecece5;
+    }
+    .bar-track span {
+      width: 100%;
+      min-height: 2px;
+      background: var(--green);
+      transition: height 250ms ease;
+    }
+    .bar-label { max-width: 76px; color: var(--muted); font-size: 10px; text-align: center; }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(12, 18, 14, 0.42);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+    }
+    .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: fixed;
+      inset: 0 0 0 auto;
+      z-index: 51;
+      width: min(620px, 100vw);
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border-left: 1px solid var(--line);
+      box-shadow: -18px 0 44px rgba(12, 18, 14, 0.18);
+      transform: translateX(102%);
+      transition: transform 180ms ease;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-head {
+      min-height: 66px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .drawer-head h2 { margin: 0; font-size: 17px; }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 18px; }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border: 1px solid var(--line);
+    }
+    .detail-item { min-width: 0; padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .detail-item:nth-child(2n) { border-right: 0; }
+    .detail-item label { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; }
+    .detail-item div { margin-top: 5px; overflow-wrap: anywhere; font-size: 12px; font-weight: 650; }
+    .detail-section { margin-top: 18px; }
+    .detail-section h3 { margin: 0 0 9px; font-size: 12px; }
+    .detail-section p, .detail-section li { color: #444a45; font-size: 12px; line-height: 1.6; }
+    .detail-section ul { margin: 0; padding-left: 18px; }
+    .detail-section a { color: var(--green); overflow-wrap: anywhere; }
+    .message {
+      margin-bottom: 8px;
+      padding: 11px 12px;
+      background: #f2f2ec;
+      border-left: 3px solid var(--line-strong);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .message.inbound { border-left-color: var(--green); background: #edf4f0; }
+    .manual-review {
+      margin-bottom: 14px;
+      padding: 12px;
+      color: #62400f;
+      background: var(--amber-soft);
+      border: 1px solid #ddbb87;
+      border-left: 4px solid var(--amber);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: #101712;
+    }
+    .login {
+      width: min(400px, 100%);
+      padding: 30px;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid #354139;
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.3);
+    }
+    .login .brand-mark { margin-bottom: 22px; }
+    .login h1 { margin: 0; font-size: 24px; }
+    .login p { margin: 7px 0 22px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .login label { display: block; margin: 13px 0 6px; font-size: 11px; font-weight: 700; }
+    .login input { width: 100%; height: 42px; }
+    .login .button { width: 100%; height: 42px; margin-top: 18px; }
+    .error { min-height: 18px; margin-top: 10px; color: var(--red); font-size: 11px; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 120;
+      max-width: min(380px, calc(100vw - 40px));
+      padding: 11px 14px;
+      color: #fff;
+      background: #17241d;
+      border-left: 4px solid #8cc0a0;
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      transform: translateY(130%);
+      transition: transform 170ms ease;
+    }
+    .toast.show { transform: translateY(0); }
+    .toast.error-toast { border-color: #dc7e72; }
+    .mobile-nav { display: none; }
+
+    @media (max-width: 1080px) {
+      .metrics { grid-template-columns: repeat(3, 1fr); }
+      .metric:nth-child(3) { border-right: 0; }
+      .metric:nth-child(-n+3) { border-bottom: 1px solid var(--line); }
+      .ops-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      :root { --sidebar: 0px; }
+      .shell { display: block; }
+      .sidebar { display: none; }
+      .main { padding: 0 12px 92px; }
+      .topbar { min-height: 64px; }
+      .title h1 { font-size: 18px; }
+      .title p { display: none; }
+      .top-actions .button span { display: none; }
+      .page { padding-top: 16px; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      .toolbar { width: 100%; }
+      .field { flex: 1; min-width: 120px; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .metric { border-right: 1px solid var(--line) !important; border-bottom: 1px solid var(--line); }
+      .metric:nth-child(2n) { border-right: 0 !important; }
+      .metric:nth-last-child(-n+2) { border-bottom: 0; }
+      .metric-value { font-size: 21px; }
+      .panel { box-shadow: none; }
+      .table-wrap { margin: 0; }
+      th, td { padding-left: 10px; padding-right: 10px; }
+      .mobile-nav {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 40;
+        height: 70px;
+        display: flex;
+        overflow-x: auto;
+        color: #dbe2dd;
+        background: #111914;
+        border-top: 1px solid #334139;
+        scrollbar-width: none;
+      }
+      .mobile-nav::-webkit-scrollbar { display: none; }
+      .mobile-nav .nav-button {
+        min-width: 78px;
+        height: 70px;
+        padding: 8px 8px 7px;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+        border-radius: 0;
+        font-size: 10px;
+        text-align: center;
+      }
+      .mobile-nav .nav-button.active { box-shadow: inset 0 3px #b5d2bf; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .detail-item, .detail-item:nth-child(2n) { border-right: 0; }
+      .login { padding: 24px; }
+      .chart { overflow-x: auto; }
+      .bar-group { min-width: 56px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark"><i data-lucide="radar" aria-hidden="true"></i></div>
+        <div><strong>IWantToken</strong><span>Outreach operations</span></div>
+      </div>
+      <nav class="nav" id="desktopNav"></nav>
+      <div class="sidebar-foot">
+        <div class="system-state"><span class="state-dot" id="sideStateDot"></span><span id="sideStateText">等待连接</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="title">
+          <h1 id="pageTitle">概览</h1>
+          <p id="pageSubtitle">海外 B2B 获客运行状态与转化进度</p>
+        </div>
+        <div class="top-actions">
+          <button class="button icon-button" id="refreshButton" title="刷新当前数据" aria-label="刷新当前数据"><i data-lucide="refresh-cw"></i></button>
+          <button class="button" data-action="resume" id="resumeButton"><i data-lucide="play"></i><span>恢复发信</span></button>
+          <button class="button danger" data-action="pause" id="pauseButton"><i data-lucide="pause"></i><span>暂停发信</span></button>
+          <button class="button icon-button" id="logoutButton" title="退出登录" aria-label="退出登录"><i data-lucide="log-out"></i></button>
+        </div>
+      </header>
+
+      <section class="page active" data-view="overview" id="view-overview">
+        <div class="section-heading">
+          <div><h2>今日漏斗</h2><p>从合格线索到首次 API 调用的完整进度</p></div>
+          <span class="badge neutral" id="lastUpdated">尚未刷新</span>
+        </div>
+        <div class="metrics" id="overviewMetrics"></div>
+        <div class="ops-grid">
+          <section class="panel">
+            <div class="panel-head"><h3>最近活动</h3><span>最新 12 条</span></div>
+            <div class="table-wrap" id="activityTable"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3>发送控制</h3><span>安全阈值</span></div>
+            <div class="run-status" id="runStatus"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" data-view="leads" id="view-leads">
+        <div class="section-heading">
+          <div><h2>线索</h2><p>查看评分依据、公开证据和完整触达历史</p></div>
+          <div class="toolbar">
+            <input class="field" id="leadSearch" type="search" placeholder="搜索公司、联系人或域名">
+            <select class="field" id="leadStatus" aria-label="筛选线索状态">
+              <option value="">全部状态</option>
+              <option value="qualified">已合格</option>
+              <option value="queued">待发送</option>
+              <option value="contacted">已联系</option>
+              <option value="replied">已回复</option>
+              <option value="converted">已转化</option>
+              <option value="suppressed">已抑制</option>
+            </select>
+          </div>
+        </div>
+        <section class="panel"><div class="table-wrap" id="leadsTable"></div></section>
+      </section>
+
+      <section class="page" data-view="queue" id="view-queue">
+        <div class="section-heading">
+          <div><h2>发信队列</h2><p>计划时间、文案版本、尝试次数和送达结果</p></div>
+          <span class="badge" id="queueCount">0 待处理</span>
+        </div>
+        <section class="panel"><div class="table-wrap" id="queueTable"></div></section>
+      </section>
+
+      <section class="page" data-view="replies" id="view-replies">
+        <div class="section-heading">
+          <div><h2>回复</h2><p>优先处理合同、安全、隐私和定制价格等人工审核事项</p></div>
+          <span class="badge warning" data-review-state="manual" id="manualReviewCount">0 需人工审核</span>
+        </div>
+        <div class="manual-review">
+          <strong>人工审核保护已启用。</strong>
+          系统不会自动承诺合同、SLA、安全条款、隐私条款、批量折扣、定制集成或未提供的模型。
+        </div>
+        <section class="panel"><div class="table-wrap" id="repliesTable"></div></section>
+      </section>
+
+      <section class="page" data-view="trials" id="view-trials">
+        <div class="section-heading">
+          <div><h2>试用</h2><p>单次链接状态、注册、首次调用、充值与使用情况</p></div>
+        </div>
+        <section class="panel"><div class="table-wrap" id="trialsTable"></div></section>
+      </section>
+
+      <section class="page" data-view="analytics" id="view-analytics">
+        <div class="section-heading">
+          <div><h2>分析</h2><p>回复、试用、激活、充值和收入转化</p></div>
+          <select class="field" id="analyticsRange" aria-label="分析时间范围">
+            <option value="30">最近 30 天</option>
+            <option value="7">最近 7 天</option>
+            <option value="90">最近 90 天</option>
+          </select>
+        </div>
+        <div class="metrics" id="analyticsMetrics"></div>
+        <div class="ops-grid">
+          <section class="panel">
+            <div class="panel-head"><h3>转化漏斗</h3><span>数量</span></div>
+            <div class="chart" id="funnelChart"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3>收入与使用</h3><span>累计</span></div>
+            <div class="run-status" id="revenueSummary"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" data-view="suppressions" id="view-suppressions">
+        <div class="section-heading">
+          <div><h2>抑制列表</h2><p>退订、负面回复、投诉和硬退信将阻止后续触达</p></div>
+          <button class="button danger" data-action="suppress"><i data-lucide="shield-ban"></i><span>新增抑制</span></button>
+        </div>
+        <section class="panel"><div class="table-wrap" id="suppressionsTable"></div></section>
+      </section>
+    </main>
+  </div>
+
+  <nav class="mobile-nav" id="mobileNav" aria-label="移动端主导航"></nav>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="leadDrawer" aria-label="线索详情" aria-hidden="true">
+    <div class="drawer-head">
+      <div><h2 id="drawerTitle">线索详情</h2></div>
+      <button class="button icon-button" id="closeDrawer" title="关闭详情" aria-label="关闭详情"><i data-lucide="x"></i></button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <div class="modal-backdrop" id="loginModal">
+    <form class="login" id="loginForm">
+      <div class="brand-mark"><i data-lucide="lock-keyhole"></i></div>
+      <h1>Outreach Console</h1>
+      <p>仅限 IWantToken 管理员。登录后可查看海外获客、试用和转化数据。</p>
+      <label for="loginEmail">管理员邮箱</label>
+      <input class="field" id="loginEmail" name="email" type="email" autocomplete="username" required>
+      <label for="loginPassword">密码</label>
+      <input class="field" id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+      <button class="button primary" type="submit"><i data-lucide="log-in"></i>登录</button>
+      <div class="error" id="loginError" role="alert"></div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const LOGIN_ENDPOINT = "/portal/login";
+    const API_BASE = "/portal/admin/outreach";
+    const endpoints = {
+      overview: `${API_BASE}/dashboard`,
+      leads: `${API_BASE}/leads`,
+      queue: `${API_BASE}/messages`,
+      replies: `${API_BASE}/replies`,
+      trials: `${API_BASE}/trials`,
+      analytics: `${API_BASE}/analytics`,
+      suppressions: `${API_BASE}/suppressions`,
+      lead: `${API_BASE}/lead`,
+      thread: `${API_BASE}/thread`,
+      pause: "/portal/admin/outreach/pause",
+      resume: "/portal/admin/outreach/resume",
+      suppress: "/portal/admin/outreach/suppress",
+      revokeTrial: "/portal/admin/outreach/revoke-trial"
+    };
+
+    const viewMeta = {
+      overview: { label: "概览", icon: "layout-dashboard", subtitle: "海外 B2B 获客运行状态与转化进度" },
+      leads: { label: "线索", icon: "building-2", subtitle: "公司、联系人、评分和证据" },
+      queue: { label: "发信队列", icon: "send", subtitle: "待发送、重试和送达状态" },
+      replies: { label: "回复", icon: "messages-square", subtitle: "回复分类与人工审核" },
+      trials: { label: "试用", icon: "ticket-check", subtitle: "试用、注册、充值与使用" },
+      analytics: { label: "分析", icon: "chart-no-axes-combined", subtitle: "漏斗转化与商业结果" },
+      suppressions: { label: "抑制列表", icon: "shield-ban", subtitle: "退订、投诉与送达保护" }
+    };
+
+    const state = {
+      token: sessionStorage.getItem("outreach_admin_session") || "",
+      view: "overview",
+      campaignPaused: false,
+      data: {},
+      selectedLead: null
+    };
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+    const iconFallbacks = {
+      radar: "◎",
+      "layout-dashboard": "▦",
+      "building-2": "▥",
+      send: "↗",
+      "messages-square": "▤",
+      "ticket-check": "✓",
+      "chart-no-axes-combined": "⌁",
+      "shield-ban": "⊘",
+      "refresh-cw": "↻",
+      play: "▶",
+      pause: "Ⅱ",
+      "log-out": "⇥",
+      "panel-right-open": "›",
+      inbox: "▱",
+      x: "×",
+      "lock-keyhole": "◆",
+      "log-in": "↪",
+      "ticket-x": "×"
+    };
+
+    function refreshIcons() {
+      if (window.lucide) {
+        window.lucide.createIcons({ attrs: { "aria-hidden": "true" } });
+        return;
+      }
+      $$("[data-lucide]").forEach(icon => {
+        icon.textContent = iconFallbacks[icon.dataset.lucide] || "•";
+        icon.classList.add("fallback-icon");
+      });
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function asArray(payload, keys = []) {
+      if (Array.isArray(payload)) return payload;
+      for (const key of keys) {
+        if (Array.isArray(payload?.[key])) return payload[key];
+      }
+      return [];
+    }
+
+    function number(value, digits = 0) {
+      const parsed = Number(value || 0);
+      return new Intl.NumberFormat("zh-CN", {
+        maximumFractionDigits: digits,
+        minimumFractionDigits: digits
+      }).format(Number.isFinite(parsed) ? parsed : 0);
+    }
+
+    function money(value) {
+      const parsed = Number(value || 0);
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
+        .format(Number.isFinite(parsed) ? parsed : 0);
+    }
+
+    function dateTime(value) {
+      if (!value) return "—";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? escapeHTML(value) : new Intl.DateTimeFormat("zh-CN", {
+        month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+      }).format(date);
+    }
+
+    function statusBadge(value, force = "") {
+      const status = String(value || "unknown");
+      const danger = ["failed", "bounced", "complaint", "suppressed", "revoked", "negative"];
+      const warning = ["manual_review", "pending", "queued", "paused", "later"];
+      const cls = force || (danger.includes(status) ? "danger" : warning.includes(status) ? "warning" : "neutral");
+      return `<span class="badge ${cls}">${escapeHTML(status.replaceAll("_", " "))}</span>`;
+    }
+
+    function emptyState(label) {
+      return `<div class="empty"><div><i data-lucide="inbox"></i><div>${escapeHTML(label)}</div></div></div>`;
+    }
+
+    function toast(message, error = false) {
+      const element = $("#toast");
+      element.textContent = message;
+      element.classList.toggle("error-toast", error);
+      element.classList.add("show");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => element.classList.remove("show"), 2600);
+    }
+
+    function authorizedFetch(endpoint, options = {}) {
+      if (!state.token) throw new Error("登录已失效");
+      const headers = new Headers(options.headers || {});
+      headers.set("Authorization", `Bearer ${state.token}`);
+      if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+      return fetch(endpoint, { ...options, headers });
+    }
+
+    async function apiRequest(endpoint, options = {}) {
+      const response = await authorizedFetch(endpoint, options);
+      const payload = await response.json().catch(() => ({}));
+      if (response.status === 401 || response.status === 403) {
+        logout(false);
+        throw new Error("管理员登录已失效");
+      }
+      if (!response.ok) throw new Error(payload.error || payload.message || `请求失败 (${response.status})`);
+      return payload;
+    }
+
+    function buildNavigation() {
+      const markup = Object.entries(viewMeta).map(([key, item]) => `
+        <button class="nav-button ${key === state.view ? "active" : ""}" data-view="${key}" type="button">
+          <i data-lucide="${item.icon}"></i><span>${item.label}</span>
+          ${key === "replies" ? '<span class="count" data-nav-count="replies">0</span>' : ""}
+        </button>`).join("");
+      $("#desktopNav").innerHTML = `<div class="nav-label">工作台</div>${markup}`;
+      $("#mobileNav").innerHTML = markup;
+      refreshIcons();
+    }
+
+    function selectView(view) {
+      if (!viewMeta[view]) return;
+      state.view = view;
+      $$(".nav-button").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+      $$(".page").forEach(page => page.classList.toggle("active", page.dataset.view === view));
+      $("#pageTitle").textContent = viewMeta[view].label;
+      $("#pageSubtitle").textContent = viewMeta[view].subtitle;
+      loadView(view);
+    }
+
+    async function loadView(view, force = false) {
+      if (!state.token) return;
+      if (state.data[view] && !force) {
+        renderView(view, state.data[view]);
+        return;
+      }
+      try {
+        const query = view === "analytics" ? `?days=${encodeURIComponent($("#analyticsRange")?.value || 30)}` : "";
+        const payload = await apiRequest(endpoints[view] + query);
+        state.data[view] = payload;
+        renderView(view, payload);
+        $("#lastUpdated").textContent = `更新于 ${new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit" }).format(new Date())}`;
+      } catch (error) {
+        toast(error.message, true);
+        renderError(view, error.message);
+      }
+    }
+
+    function renderView(view, payload) {
+      const renderers = {
+        overview: renderOverview,
+        leads: renderLeads,
+        queue: renderQueue,
+        replies: renderReplies,
+        trials: renderTrials,
+        analytics: renderAnalytics,
+        suppressions: renderSuppressions
+      };
+      renderers[view]?.(payload);
+      refreshIcons();
+    }
+
+    function renderError(view, message) {
+      const target = $(`#${view === "overview" ? "activity" : view}Table`);
+      if (target) target.innerHTML = emptyState(message);
+      refreshIcons();
+    }
+
+    function renderOverview(payload) {
+      const metrics = payload.metrics || payload.summary || payload;
+      const items = [
+        ["discovered", "发现", "公开候选公司"],
+        ["qualified", "合格", "评分达到 75+"],
+        ["queued", "待发送", "进入安全队列"],
+        ["sent", "已发送", "首次与跟进"],
+        ["replied", "已回复", "全部回复"],
+        ["converted", "已转化", "已充值客户"]
+      ];
+      $("#overviewMetrics").innerHTML = items.map(([key, label, note]) => `
+        <div class="metric"><div class="metric-label">${label}</div>
+        <div class="metric-value">${number(metrics[key])}</div><div class="metric-note">${note}</div></div>`).join("");
+
+      const activity = asArray(payload, ["recent_activity", "activity", "items"]);
+      $("#activityTable").innerHTML = activity.length ? `
+        <table><thead><tr><th>时间</th><th>公司</th><th>事件</th><th>状态</th></tr></thead><tbody>
+        ${activity.slice(0, 12).map(row => `<tr>
+          <td class="cell-muted">${dateTime(row.created_at || row.occurred_at)}</td>
+          <td>${escapeHTML(row.company_name || row.company || "—")}</td>
+          <td>${escapeHTML(row.event_type || row.action || row.description || "—")}</td>
+          <td>${statusBadge(row.status || row.event_type)}</td>
+        </tr>`).join("")}</tbody></table>` : emptyState("暂无活动记录");
+
+      state.campaignPaused = Boolean(payload.campaign_paused ?? payload.paused);
+      const sentToday = Number(payload.sent_today || metrics.sent_today || 0);
+      const dailyLimit = Number(payload.daily_limit || metrics.daily_limit || 10);
+      const bounceRate = Number(payload.bounce_rate_30d || metrics.bounce_rate_30d || 0);
+      $("#runStatus").innerHTML = `
+        <div class="status-row"><span>系统状态</span>${statusBadge(state.campaignPaused ? "paused" : "running", state.campaignPaused ? "warning" : "")}</div>
+        <div class="status-row"><span>今日发送</span><strong>${number(sentToday)} / ${number(dailyLimit)}</strong></div>
+        <div class="progress"><span style="width:${Math.min(100, dailyLimit ? sentToday / dailyLimit * 100 : 0)}%"></span></div>
+        <div class="status-row"><span>30 天硬退信率</span><strong>${number(bounceRate * (bounceRate <= 1 ? 100 : 1), 1)}%</strong></div>
+        <div class="status-row"><span>投诉</span><strong>${number(payload.complaint_count || metrics.complaint_count)}</strong></div>
+        <div class="status-row"><span>人工审核</span><strong>${number(payload.manual_review_count || metrics.manual_review_count)}</strong></div>`;
+      updateCampaignState();
+    }
+
+    function renderLeads(payload) {
+      let leads = asArray(payload, ["leads", "items"]);
+      const query = ($("#leadSearch")?.value || "").trim().toLowerCase();
+      const status = $("#leadStatus")?.value || "";
+      leads = leads.filter(lead => {
+        const haystack = `${lead.company_name || ""} ${lead.contact_name || ""} ${lead.contact_email || ""} ${lead.domain || ""}`.toLowerCase();
+        return (!query || haystack.includes(query)) && (!status || lead.status === status);
+      });
+      $("#leadsTable").innerHTML = leads.length ? `
+        <table><thead><tr><th>公司</th><th>市场</th><th>联系人</th><th>评分</th><th>状态</th><th>最近更新</th><th></th></tr></thead><tbody>
+        ${leads.map(lead => `<tr>
+          <td><button class="table-link" data-lead-id="${escapeHTML(lead.id)}">${escapeHTML(lead.company_name || lead.domain || "未命名")}</button><div class="cell-muted">${escapeHTML(lead.domain || "")}</div></td>
+          <td>${escapeHTML([lead.segment, lead.country].filter(Boolean).join(" · ") || "—")}</td>
+          <td>${escapeHTML(lead.contact_name || "—")}<div class="cell-muted">${escapeHTML(lead.contact_email || "")}</div></td>
+          <td><strong>${number(lead.score)}</strong> / 100</td>
+          <td>${statusBadge(lead.status)}</td>
+          <td class="cell-muted">${dateTime(lead.updated_at || lead.verified_at)}</td>
+          <td><button class="button icon-button" data-lead-id="${escapeHTML(lead.id)}" title="查看详情" aria-label="查看详情"><i data-lucide="panel-right-open"></i></button></td>
+        </tr>`).join("")}</tbody></table>` : emptyState("没有符合筛选条件的线索");
+    }
+
+    function renderQueue(payload) {
+      const messages = asArray(payload, ["messages", "items"]);
+      const pending = messages.filter(item => ["queued", "scheduled", "retry"].includes(item.status)).length;
+      $("#queueCount").textContent = `${pending} 待处理`;
+      $("#queueTable").innerHTML = messages.length ? `
+        <table><thead><tr><th>计划时间</th><th>公司</th><th>收件人</th><th>版本</th><th>尝试</th><th>送达状态</th></tr></thead><tbody>
+        ${messages.map(row => `<tr>
+          <td>${dateTime(row.scheduled_at)}</td>
+          <td><button class="table-link" data-lead-id="${escapeHTML(row.lead_id)}">${escapeHTML(row.company_name || "—")}</button></td>
+          <td>${escapeHTML(row.recipient_email || row.contact_email || "—")}</td>
+          <td>${escapeHTML(row.message_version || row.sequence_step || "—")}</td>
+          <td>${number(row.attempt_count)}</td>
+          <td>${statusBadge(row.delivery_status || row.status)}</td>
+        </tr>`).join("")}</tbody></table>` : emptyState("发信队列为空");
+    }
+
+    function renderReplies(payload) {
+      const replies = asArray(payload, ["replies", "items"]);
+      const manual = replies.filter(row => row.manual_review || row.classification === "manual_review");
+      $("#manualReviewCount").textContent = `${manual.length} 需人工审核`;
+      $$("[data-nav-count='replies']").forEach(item => item.textContent = String(manual.length));
+      $("#repliesTable").innerHTML = replies.length ? `
+        <table><thead><tr><th>回复时间</th><th>公司</th><th>分类</th><th>摘要</th><th>自动动作</th><th>处理</th></tr></thead><tbody>
+        ${replies.map(row => {
+          const needsReview = row.manual_review || row.classification === "manual_review";
+          return `<tr class="${needsReview ? "review-row" : ""}">
+            <td>${dateTime(row.received_at || row.created_at)}</td>
+            <td><button class="table-link" data-thread-id="${escapeHTML(row.thread_id || "")}" data-lead-id="${escapeHTML(row.lead_id || "")}">${escapeHTML(row.company_name || row.sender_email || "—")}</button></td>
+            <td>${statusBadge(row.classification, needsReview ? "warning" : "")}</td>
+            <td class="${needsReview ? "review-flag" : ""}">${escapeHTML(row.summary || row.body_preview || "—")}</td>
+            <td>${escapeHTML(row.automatic_action || (needsReview ? "无，等待人工处理" : "—"))}</td>
+            <td>${needsReview ? '<span class="badge warning" data-review-state="manual">人工审核</span>' : statusBadge(row.status || "processed")}</td>
+          </tr>`;
+        }).join("")}</tbody></table>` : emptyState("暂时没有收到回复");
+    }
+
+    function renderTrials(payload) {
+      const trials = asArray(payload, ["trials", "items"]);
+      $("#trialsTable").innerHTML = trials.length ? `
+        <table><thead><tr><th>公司 / 邮箱</th><th>链接状态</th><th>注册</th><th>首次调用</th><th>充值</th><th>用量成本</th><th></th></tr></thead><tbody>
+        ${trials.map(row => `<tr>
+          <td>${escapeHTML(row.company_name || "—")}<div class="cell-muted">${escapeHTML(row.email || row.contact_email || "")}</div></td>
+          <td>${statusBadge(row.trial_state || row.status)}</td>
+          <td>${dateTime(row.registered_at)}<div class="cell-muted">${row.redeemed_user_id ? `用户 ${escapeHTML(row.redeemed_user_id)}` : "未绑定"}</div></td>
+          <td>${dateTime(row.first_api_call_at)}<div class="cell-muted">${number(row.request_count)} 次 · ${number(row.total_tokens)} tokens</div></td>
+          <td>${money(row.paid_recharge_total)}</td>
+          <td>${money(row.total_usage_cost)}</td>
+          <td>${["active", "issued"].includes(row.trial_state || row.status) ? `<button class="button danger" data-action="revoke-trial" data-trial-id="${escapeHTML(row.id)}"><i data-lucide="ticket-x"></i>撤销</button>` : ""}</td>
+        </tr>`).join("")}</tbody></table>` : emptyState("尚未发放试用");
+    }
+
+    function renderAnalytics(payload) {
+      const metrics = payload.metrics || payload;
+      const metricItems = [
+        ["reply_rate", "回复率", "%"],
+        ["trial_rate", "试用转化", "%"],
+        ["activation_rate", "激活率", "%"],
+        ["recharge_rate", "充值转化", "%"],
+        ["paid_recharge_total", "付费充值", "$"],
+        ["total_usage_cost", "使用金额", "$"]
+      ];
+      $("#analyticsMetrics").innerHTML = metricItems.map(([key, label, suffix]) => {
+        const value = metrics[key] || 0;
+        const display = suffix === "$" ? money(value) : `${number(Number(value) * (Number(value) <= 1 ? 100 : 1), 1)}%`;
+        return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${display}</div><div class="metric-note">所选时间范围</div></div>`;
+      }).join("");
+
+      const funnel = [
+        ["合格线索", metrics.qualified],
+        ["已发送", metrics.sent],
+        ["已回复", metrics.replied],
+        ["已试用", metrics.trials],
+        ["已激活", metrics.activated],
+        ["已充值", metrics.recharged]
+      ];
+      const max = Math.max(1, ...funnel.map(([, value]) => Number(value || 0)));
+      $("#funnelChart").innerHTML = funnel.map(([label, value]) => `
+        <div class="bar-group"><span class="bar-value">${number(value)}</span>
+        <div class="bar-track"><span style="height:${Math.max(2, Number(value || 0) / max * 100)}%"></span></div>
+        <span class="bar-label">${label}</span></div>`).join("");
+      $("#revenueSummary").innerHTML = `
+        <div class="status-row"><span>已注册用户</span><strong>${number(metrics.registered)}</strong></div>
+        <div class="status-row"><span>API Key</span><strong>${number(metrics.api_key_count)}</strong></div>
+        <div class="status-row"><span>API 请求</span><strong>${number(metrics.request_count)}</strong></div>
+        <div class="status-row"><span>Token 使用</span><strong>${number(metrics.total_tokens)}</strong></div>
+        <div class="status-row"><span>付费充值</span><strong>${money(metrics.paid_recharge_total)}</strong></div>
+        <div class="status-row"><span>使用金额</span><strong>${money(metrics.total_usage_cost)}</strong></div>`;
+    }
+
+    function renderSuppressions(payload) {
+      const items = asArray(payload, ["suppressions", "items"]);
+      $("#suppressionsTable").innerHTML = items.length ? `
+        <table><thead><tr><th>邮箱 / 域名</th><th>原因</th><th>来源</th><th>生效时间</th><th>永久</th></tr></thead><tbody>
+        ${items.map(row => `<tr>
+          <td><strong>${escapeHTML(row.email || row.domain || "—")}</strong></td>
+          <td>${escapeHTML(row.reason || "—")}</td>
+          <td>${escapeHTML(row.source || "—")}</td>
+          <td>${dateTime(row.created_at)}</td>
+          <td>${row.permanent === false ? statusBadge("temporary", "warning") : statusBadge("blocked")}</td>
+        </tr>`).join("")}</tbody></table>` : emptyState("抑制列表为空");
+    }
+
+    function updateCampaignState() {
+      $("#pauseButton").disabled = state.campaignPaused;
+      $("#resumeButton").disabled = !state.campaignPaused;
+      $("#sideStateDot").className = `state-dot ${state.campaignPaused ? "paused" : "live"}`;
+      $("#sideStateText").textContent = state.campaignPaused ? "发信已暂停" : "系统运行中";
+    }
+
+    function detailValue(data, key, fallback = "—") {
+      return data?.[key] ?? fallback;
+    }
+
+    async function openLead(leadId) {
+      if (!leadId) return;
+      $("#drawerTitle").textContent = "加载线索...";
+      $("#drawerBody").innerHTML = emptyState("正在读取详情");
+      $("#leadDrawer").classList.add("open");
+      $("#drawerBackdrop").classList.add("open");
+      $("#leadDrawer").setAttribute("aria-hidden", "false");
+      try {
+        const data = await apiRequest(`${endpoints.lead}?id=${encodeURIComponent(leadId)}`);
+        state.selectedLead = data.lead || data;
+        renderLeadDetail(state.selectedLead);
+      } catch (error) {
+        $("#drawerBody").innerHTML = emptyState(error.message);
+        toast(error.message, true);
+      }
+      refreshIcons();
+    }
+
+    function renderLeadDetail(lead) {
+      $("#drawerTitle").textContent = lead.company_name || lead.domain || "线索详情";
+      const scoreBreakdown = lead.score_breakdown || {};
+      const evidenceUrls = lead.evidence_urls || lead.evidence || [];
+      const history = lead.message_history || lead.messages || [];
+      const replies = lead.replies || [];
+      const manual = replies.some(item => item.manual_review || item.classification === "manual_review");
+      $("#drawerBody").innerHTML = `
+        ${manual ? '<div class="manual-review" data-review-state="manual"><strong>需要人工审核</strong><br>此线索包含不能自动承诺的商业或合规事项。</div>' : ""}
+        <div class="detail-grid">
+          <div class="detail-item"><label>联系人</label><div>${escapeHTML(detailValue(lead, "contact_name"))}</div></div>
+          <div class="detail-item"><label>公开邮箱</label><div>${escapeHTML(detailValue(lead, "contact_email"))}</div></div>
+          <div class="detail-item"><label>国家 / 细分</label><div>${escapeHTML([lead.country, lead.segment].filter(Boolean).join(" · ") || "—")}</div></div>
+          <div class="detail-item"><label>评分</label><div>${number(lead.score)} / 100</div></div>
+          <div class="detail-item"><label>试用状态</label><div>${escapeHTML(detailValue(lead, "trial_state"))}</div></div>
+          <div class="detail-item"><label>用户 ID</label><div>${escapeHTML(detailValue(lead, "redeemed_user_id"))}</div></div>
+          <div class="detail-item"><label>付费充值</label><div>${money(detailValue(lead, "paid_recharge_total", 0))}</div></div>
+          <div class="detail-item"><label>使用金额</label><div>${money(detailValue(lead, "total_usage_cost", 0))}</div></div>
+          <div class="detail-item"><label>请求 / Token</label><div>${number(lead.request_count)} / ${number(lead.total_tokens)}</div></div>
+          <div class="detail-item"><label>首次调用</label><div>${dateTime(lead.first_api_call_at)}</div></div>
+        </div>
+        <section class="detail-section">
+          <h3>评分拆解 · score_breakdown</h3>
+          <ul>${Object.entries(scoreBreakdown).map(([key, value]) => `<li>${escapeHTML(key)}：${escapeHTML(typeof value === "object" ? JSON.stringify(value) : value)}</li>`).join("") || "<li>暂无评分明细</li>"}</ul>
+        </section>
+        <section class="detail-section">
+          <h3>个性化首句 · personalized_line</h3>
+          <p>${escapeHTML(lead.personalized_line || "尚未生成")}</p>
+        </section>
+        <section class="detail-section">
+          <h3>公开证据 · evidence_urls</h3>
+          <ul>${evidenceUrls.map(item => {
+            const url = typeof item === "string" ? item : item.url;
+            const label = typeof item === "string" ? item : item.label || item.reason || item.url;
+            return `<li><a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(label)}</a></li>`;
+          }).join("") || "<li>暂无证据链接</li>"}</ul>
+        </section>
+        <section class="detail-section">
+          <h3>触达历史 · message_history</h3>
+          ${history.map(item => `<div class="message">${escapeHTML(item.subject || item.direction || "外发邮件")} · ${dateTime(item.sent_at || item.created_at)}<br>${escapeHTML(item.body_preview || item.status || "")}</div>`).join("") || '<div class="message">尚未发送邮件</div>'}
+          ${replies.map(item => `<div class="message inbound">${escapeHTML(item.classification || "回复")} · ${dateTime(item.received_at)}<br>${escapeHTML(item.body_preview || item.summary || "")}</div>`).join("")}
+        </section>
+        <section class="detail-section">
+          <button class="button danger" data-action="suppress" data-lead-id="${escapeHTML(lead.id)}" data-email="${escapeHTML(lead.contact_email || "")}">
+            <i data-lucide="shield-ban"></i>抑制此联系人
+          </button>
+        </section>`;
+    }
+
+    function closeDrawer() {
+      $("#leadDrawer").classList.remove("open");
+      $("#drawerBackdrop").classList.remove("open");
+      $("#leadDrawer").setAttribute("aria-hidden", "true");
+    }
+
+    async function runAction(action, element) {
+      if (action === "suppress") {
+        const initial = element?.dataset.email || "";
+        const email = window.prompt("输入要永久停止触达的邮箱或域名：", initial);
+        if (!email) return;
+        const reason = window.prompt("记录抑制原因：", "管理员手动抑制");
+        if (!reason) return;
+        if (!window.confirm(`确认永久停止对 ${email} 的后续触达？`)) return;
+        await apiRequest(endpoints.suppress, {
+          method: "POST",
+          body: JSON.stringify({ email_or_domain: email.trim(), reason: reason.trim(), lead_id: element?.dataset.leadId || null })
+        });
+        delete state.data.suppressions;
+        delete state.data.leads;
+        closeDrawer();
+        toast("已加入抑制列表");
+        if (state.view === "suppressions") loadView("suppressions", true);
+        return;
+      }
+
+      if (action === "revoke-trial") {
+        const trialId = element?.dataset.trialId;
+        if (!trialId || !window.confirm("确认撤销该试用？撤销后链接将立即失效。")) return;
+        await apiRequest(endpoints.revokeTrial, { method: "POST", body: JSON.stringify({ trial_id: trialId }) });
+        delete state.data.trials;
+        toast("试用已撤销");
+        loadView("trials", true);
+        return;
+      }
+
+      if (action === "pause" || action === "resume") {
+        const text = action === "pause" ? "暂停全部自动发信？已在途请求不会被撤回。" : "恢复自动发信？系统仍会执行合规与安全阈值。";
+        if (!window.confirm(text)) return;
+        await apiRequest(endpoints[action], { method: "POST", body: JSON.stringify({ reason: "administrator_console" }) });
+        state.campaignPaused = action === "pause";
+        updateCampaignState();
+        delete state.data.overview;
+        toast(action === "pause" ? "自动发信已暂停" : "自动发信已恢复");
+      }
+    }
+
+    async function login(event) {
+      event.preventDefault();
+      $("#loginError").textContent = "";
+      const submit = $("#loginForm button[type='submit']");
+      submit.disabled = true;
+      try {
+        const response = await fetch(LOGIN_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: $("#loginEmail").value.trim(),
+            password: $("#loginPassword").value
+          })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || payload.message || "登录失败");
+        const session = payload.token || payload.session || payload.jwt;
+        if (!session) throw new Error("登录响应缺少会话信息");
+        state.token = session;
+        sessionStorage.setItem("outreach_admin_session", session);
+        $("#loginPassword").value = "";
+        $("#loginModal").hidden = true;
+        await loadView("overview", true);
+      } catch (error) {
+        $("#loginError").textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    function logout(showMessage = true) {
+      state.token = "";
+      state.data = {};
+      sessionStorage.removeItem("outreach_admin_session");
+      $("#loginModal").hidden = false;
+      if (showMessage) toast("已退出登录");
+    }
+
+    document.addEventListener("click", async event => {
+      const viewButton = event.target.closest(".nav-button[data-view]");
+      if (viewButton) selectView(viewButton.dataset.view);
+
+      const threadButton = event.target.closest("[data-thread-id]");
+      const leadButton = event.target.closest("[data-lead-id]");
+      if (leadButton && !leadButton.dataset.action && !threadButton) openLead(leadButton.dataset.leadId);
+
+      if (threadButton?.dataset.threadId) {
+        try {
+          const thread = await apiRequest(`${endpoints.thread}?id=${encodeURIComponent(threadButton.dataset.threadId)}`);
+          openLead(thread.lead_id || threadButton.dataset.leadId);
+        } catch (error) { toast(error.message, true); }
+      }
+
+      const actionButton = event.target.closest("[data-action]");
+      if (actionButton) {
+        try { await runAction(actionButton.dataset.action, actionButton); }
+        catch (error) { toast(error.message, true); }
+      }
+    });
+
+    $("#loginForm").addEventListener("submit", login);
+    $("#logoutButton").addEventListener("click", () => logout());
+    $("#refreshButton").addEventListener("click", () => loadView(state.view, true));
+    $("#closeDrawer").addEventListener("click", closeDrawer);
+    $("#drawerBackdrop").addEventListener("click", closeDrawer);
+    $("#leadSearch").addEventListener("input", () => renderLeads(state.data.leads || {}));
+    $("#leadStatus").addEventListener("change", () => renderLeads(state.data.leads || {}));
+    $("#analyticsRange").addEventListener("change", () => loadView("analytics", true));
+    document.addEventListener("keydown", event => { if (event.key === "Escape") closeDrawer(); });
+
+    buildNavigation();
+    refreshIcons();
+    window.addEventListener("DOMContentLoaded", refreshIcons);
+    if (state.token) {
+      $("#loginModal").hidden = true;
+      loadView("overview", true);
+    }
+  </script>
+</body>
+</html>
