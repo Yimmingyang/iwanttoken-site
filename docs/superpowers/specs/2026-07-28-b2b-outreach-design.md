@@ -90,6 +90,8 @@ contacted.
 - The connected Outlook account is the sending mailbox.
 - Daily initial-send limit: 10.
 - Messages are distributed across the recipient's local business hours.
+- Production sending is disabled until the legal business name and a valid
+  physical postal address are configured.
 
 ### Subject
 
@@ -116,7 +118,9 @@ Yang
 Founder, iwanttoken
 iwanttoken.online
 
-If this is not relevant, just let me know and I won't follow up.
+Business outreach from {{legal_business_name}}.
+{{physical_postal_address}}
+If this is not relevant, reply "unsubscribe" and I won't contact you again.
 ```
 
 The first sentence must be generated only from stored public evidence. Generic
@@ -221,6 +225,15 @@ messages, trial codes, or account credits.
 - No hidden open-tracking pixel.
 - Track sends, replies, link visits, registrations, and conversions.
 - One contact per company and at most three messages in 30 days.
+- Every commercial message uses accurate sender information, identifies the
+  business outreach, includes the configured physical postal address, and
+  offers a reply-based unsubscribe mechanism.
+- United States contacts must pass the CAN-SPAM compliance check before queueing.
+- Canadian contacts require a recorded consent basis. When relying on
+  conspicuous publication, the system must retain the source URL, capture that
+  the address was publicly displayed without an anti-solicitation statement,
+  and explain why the message is relevant to the recipient's business role.
+  Otherwise, the Canadian lead is suppressed.
 - Hard bounces and unsubscribes are suppressed immediately.
 - Pause automatically if hard-bounce rate exceeds 3 percent.
 - Pause immediately after a complaint signal.
