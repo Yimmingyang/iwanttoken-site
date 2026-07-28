@@ -608,6 +608,170 @@ class OutreachStore:
             ).fetchone()
         return row is not None
 
+    def insert_trial_code(
+        self,
+        *,
+        lead_id: int,
+        email: str,
+        code_hash: str,
+        code_ciphertext: str,
+        expires_at: int,
+        created_at: int | None = None,
+    ) -> dict[str, Any]:
+        now = _timestamp(created_at)
+        with self._connect() as con:
+            con.execute(
+                """
+                insert into b2b_trial_codes (
+                  lead_id, email, code_hash, code_ciphertext,
+                  expires_at, created_at
+                ) values (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    int(lead_id),
+                    _normalize_email(email),
+                    code_hash,
+                    code_ciphertext,
+                    int(expires_at),
+                    now,
+                ),
+            )
+            row = con.execute(
+                "select * from b2b_trial_codes where lead_id = ?",
+                (int(lead_id),),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("trial insert did not return a row")
+        return dict(row)
+
+    def get_trial_by_hash(self, code_hash: str) -> dict[str, Any] | None:
+        with self._connect() as con:
+            row = con.execute(
+                "select * from b2b_trial_codes where code_hash = ?",
+                (code_hash,),
+            ).fetchone()
+        return _row_dict(row)
+
+    def get_trial_by_lead(self, lead_id: int) -> dict[str, Any] | None:
+        with self._connect() as con:
+            row = con.execute(
+                "select * from b2b_trial_codes where lead_id = ?",
+                (int(lead_id),),
+            ).fetchone()
+        return _row_dict(row)
+
+    def get_trial_by_email(self, email: str) -> dict[str, Any] | None:
+        with self._connect() as con:
+            row = con.execute(
+                "select * from b2b_trial_codes where email = ? collate nocase",
+                (_normalize_email(email),),
+            ).fetchone()
+        return _row_dict(row)
+
+    def dump_trial_row(self, lead_id: int) -> dict[str, Any] | None:
+        return self.get_trial_by_lead(lead_id)
+
+    def has_redeemed_trial(
+        self,
+        *,
+        email: str = "",
+        user_id: int | None = None,
+        exclude_lead_id: int | None = None,
+    ) -> bool:
+        clauses = ["status = 'redeemed'"]
+        identity_clauses: list[str] = []
+        params: list[Any] = []
+        if email:
+            identity_clauses.append("email = ? collate nocase")
+            params.append(_normalize_email(email))
+        if user_id is not None:
+            identity_clauses.append("redeemed_user_id = ?")
+            params.append(int(user_id))
+        if not identity_clauses:
+            return False
+        clauses.append(f"({' or '.join(identity_clauses)})")
+        if exclude_lead_id is not None:
+            clauses.append("lead_id <> ?")
+            params.append(int(exclude_lead_id))
+        with self._connect() as con:
+            row = con.execute(
+                f"""
+                select 1 from b2b_trial_codes
+                where {' and '.join(clauses)}
+                limit 1
+                """,
+                params,
+            ).fetchone()
+        return row is not None
+
+    def mark_trial_redeemed(
+        self,
+        code_hash: str,
+        user_id: int,
+        redeemed_at: int,
+    ) -> bool:
+        with self._connect() as con:
+            con.execute("begin immediate")
+            row = con.execute(
+                """
+                select status, redeemed_user_id
+                from b2b_trial_codes where code_hash = ?
+                """,
+                (code_hash,),
+            ).fetchone()
+            if row is None:
+                return False
+            if row["status"] == "redeemed":
+                return int(row["redeemed_user_id"]) == int(user_id)
+            if row["status"] != "active":
+                return False
+            cursor = con.execute(
+                """
+                update b2b_trial_codes
+                set status = 'redeemed', redeemed_user_id = ?,
+                    redeemed_at = ?, code_ciphertext = ''
+                where code_hash = ? and status = 'active'
+                """,
+                (int(user_id), int(redeemed_at), code_hash),
+            )
+            return cursor.rowcount == 1
+
+    def revoke_trial(self, lead_id: int) -> bool:
+        with self._connect() as con:
+            cursor = con.execute(
+                """
+                update b2b_trial_codes
+                set status = 'revoked', code_ciphertext = ''
+                where lead_id = ? and status = 'active'
+                """,
+                (int(lead_id),),
+            )
+            return cursor.rowcount == 1
+
+    def expire_trial(self, code_hash: str, now: int) -> bool:
+        with self._connect() as con:
+            cursor = con.execute(
+                """
+                update b2b_trial_codes
+                set status = 'expired', code_ciphertext = ''
+                where code_hash = ? and status = 'active' and expires_at <= ?
+                """,
+                (code_hash, int(now)),
+            )
+            return cursor.rowcount == 1
+
+    def cleanup_expired_trials(self, now: int) -> int:
+        with self._connect() as con:
+            cursor = con.execute(
+                """
+                update b2b_trial_codes
+                set status = 'expired', code_ciphertext = ''
+                where status = 'active' and expires_at <= ?
+                """,
+                (int(now),),
+            )
+            return int(cursor.rowcount)
+
     def set_setting(self, key: str, value: str) -> None:
         now = _timestamp()
         with self._connect() as con:
