@@ -118,7 +118,7 @@ Yang
 Founder, iwanttoken
 iwanttoken.online
 
-Business outreach from {{legal_business_name}}.
+This is a business solicitation from {{legal_business_name}}.
 {{physical_postal_address}}
 If this is not relevant, reply "unsubscribe" and I won't contact you again.
 ```
@@ -181,7 +181,9 @@ Trial controls:
 - Trial balance cannot be transferred.
 - Existing trial recipients cannot claim another B2B trial.
 - Redemption and crediting must be transactional and idempotent.
-- The raw code is never stored after redemption; stored values are hashed.
+- The active raw code is stored only as encrypted ciphertext so failed replies
+  and administrator resends can reuse the same URL. It is deleted on
+  redemption, revocation, or expiry; the retained lookup value is hashed.
 
 ## Administrator Experience
 
@@ -237,6 +239,9 @@ messages, trial codes, or account credits.
 - Hard bounces and unsubscribes are suppressed immediately.
 - Pause automatically if hard-bounce rate exceeds 3 percent.
 - Pause immediately after a complaint signal.
+- Complaint signals available to this Outlook integration are an explicit
+  recipient complaint reply or an administrator-recorded complaint. The system
+  does not claim access to a provider-wide complaint feedback loop.
 - Pause when Outlook authentication, the website API, or trial crediting is
   unhealthy.
 - Do not lower the score threshold to meet the daily target.
