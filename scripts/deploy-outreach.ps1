@@ -233,6 +233,7 @@ live_dir="/home/ubuntu/stripe-fulfillment"
 release_dir="/home/ubuntu/stripe-fulfillment.release-$timestamp"
 previous_dir="/home/ubuntu/stripe-fulfillment.previous-$timestamp"
 stage_dir="/home/ubuntu/.iwanttoken-deploy-$timestamp"
+verify_dir="$stage_dir/verify-units"
 backup_dir="/home/ubuntu/backups/outreach-$timestamp"
 site_new="/home/ubuntu/iwanttoken-site/index.html.new-$timestamp"
 admin_new="/home/ubuntu/iwanttoken-outreach-admin/index.html.new-$timestamp"
@@ -313,6 +314,7 @@ chown -R "${app_user}:${app_group}" "$release_dir"
 runuser -u "$app_user" -- python3 -m venv "$release_dir/.venv"
 "$release_dir/.venv/bin/pip" install --disable-pip-version-check --requirement "$release_dir/requirements.txt"
 "$release_dir/.venv/bin/python" -m py_compile "$release_dir"/*.py
+[ -f "$live_dir/env" ] && cp -a "$live_dir/env" "$release_dir/env"
 
 install -m 0644 -o "$app_user" -g "$app_group" "$stage_dir/site/index.html" "$site_new"
 install -d -m 0755 -o "$app_user" -g "$app_group" /home/ubuntu/iwanttoken-outreach-admin
@@ -324,14 +326,24 @@ do
   sed -i -E "s/^User=.*/User=$app_user/" "$service_unit"
   sed -i -E "s/^Group=.*/Group=$app_group/" "$service_unit"
 done
+install -d -m 0750 -o "$app_user" -g "$app_group" "$verify_dir"
+cp -a "$stage_dir/deploy/stripe-fulfillment.service" "$verify_dir/stripe-fulfillment.service"
+cp -a "$stage_dir/deploy/iwanttoken-outreach.service" "$verify_dir/iwanttoken-outreach.service"
+cp -a "$stage_dir/deploy/iwanttoken-outreach.timer" "$verify_dir/iwanttoken-outreach.timer"
+for verify_unit in \
+  "$verify_dir/stripe-fulfillment.service" \
+  "$verify_dir/iwanttoken-outreach.service"
+do
+  sed -i "s|$live_dir|$release_dir|g" "$verify_unit"
+done
 install -m 0644 "$stage_dir/deploy/stripe-fulfillment.service" "$portal_unit_new"
 install -m 0644 "$stage_dir/deploy/iwanttoken-outreach.service" "$outreach_unit_new"
 install -m 0644 "$stage_dir/deploy/iwanttoken-outreach.timer" "$outreach_timer_new"
 
 systemd-analyze verify \
-  "$stage_dir/deploy/stripe-fulfillment.service" \
-  "$stage_dir/deploy/iwanttoken-outreach.service" \
-  "$stage_dir/deploy/iwanttoken-outreach.timer"
+  "$verify_dir/stripe-fulfillment.service" \
+  "$verify_dir/iwanttoken-outreach.service" \
+  "$verify_dir/iwanttoken-outreach.timer"
 nginx -t
 
 systemctl stop stripe-fulfillment.service
@@ -362,6 +374,10 @@ chown -R "${app_user}:${app_group}" "$live_dir"
 
 systemctl daemon-reload
 systemctl disable --now iwanttoken-outreach.timer
+systemd-analyze verify \
+  /etc/systemd/system/stripe-fulfillment.service \
+  /etc/systemd/system/iwanttoken-outreach.service \
+  /etc/systemd/system/iwanttoken-outreach.timer
 systemctl restart stripe-fulfillment.service
 systemctl is-active --quiet stripe-fulfillment.service
 test "$(systemctl is-enabled iwanttoken-outreach.timer 2>/dev/null || true)" != "enabled"

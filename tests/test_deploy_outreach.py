@@ -157,6 +157,61 @@ def test_deploy_builds_venv_validates_before_restart_and_keeps_timer_disabled():
     assert "/health" in source
 
 
+def test_pre_swap_systemd_verify_uses_release_path_copies_only():
+    source = _script()
+
+    assert 'verify_dir="$stage_dir/verify-units"' in source
+    assert (
+        'cp -a "$stage_dir/deploy/stripe-fulfillment.service" '
+        '"$verify_dir/stripe-fulfillment.service"'
+    ) in source
+    assert (
+        'cp -a "$stage_dir/deploy/iwanttoken-outreach.service" '
+        '"$verify_dir/iwanttoken-outreach.service"'
+    ) in source
+    assert 'sed -i "s|$live_dir|$release_dir|g" "$verify_unit"' in source
+
+    pre_verify = source.index(
+        'systemd-analyze verify \\\n'
+        '  "$verify_dir/stripe-fulfillment.service"'
+    )
+    nginx_check = source.index("nginx -t", pre_verify)
+    atomic_switch = source.index("systemctl stop stripe-fulfillment.service", pre_verify)
+    assert source.index('s|$live_dir|$release_dir|g') < pre_verify
+    assert pre_verify < nginx_check < atomic_switch
+
+    assert (
+        'install -m 0644 "$stage_dir/deploy/stripe-fulfillment.service" '
+        '"$portal_unit_new"'
+    ) in source
+    assert (
+        'install -m 0644 "$verify_dir/stripe-fulfillment.service" '
+        '"$portal_unit_new"'
+    ) not in source
+
+
+def test_post_swap_systemd_verify_uses_final_units_before_restart_and_health():
+    source = _script()
+
+    post_verify_text = (
+        "systemd-analyze verify \\\n"
+        "  /etc/systemd/system/stripe-fulfillment.service \\\n"
+        "  /etc/systemd/system/iwanttoken-outreach.service \\\n"
+        "  /etc/systemd/system/iwanttoken-outreach.timer"
+    )
+    assert source.count("systemd-analyze verify") == 2
+    post_verify = source.index(post_verify_text)
+    daemon_reload = source.rindex("systemctl daemon-reload", 0, post_verify)
+    final_unit_install = source.index(
+        "mv \"$portal_unit_new\" /etc/systemd/system/stripe-fulfillment.service"
+    )
+    restart = source.index("systemctl restart stripe-fulfillment.service", post_verify)
+    health = source.index("http://127.0.0.1:8787/health", restart)
+
+    assert final_unit_install < daemon_reload < post_verify < restart < health
+    assert source.index("swapped=1") < final_unit_install
+
+
 def test_portal_service_uses_venv_unprivileged_user_and_hardening():
     source = _service()
 
