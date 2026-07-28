@@ -1,3 +1,8 @@
 .superpowers/
 __pycache__/
 *.pyc
+portal/env
+portal/*.sqlite3
+portal/*.enc
+portal/orders.log
+portal/.pytest_cache/
