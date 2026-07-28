@@ -450,6 +450,120 @@ class OutreachStore:
             ).fetchone()
         return _row_dict(row)
 
+    def get_message_for_lead_kind(
+        self,
+        lead_id: int,
+        kind: str,
+    ) -> dict[str, Any] | None:
+        with self._connect() as con:
+            row = con.execute(
+                """
+                select * from outreach_messages
+                where lead_id = ? and kind = ?
+                """,
+                (int(lead_id), kind),
+            ).fetchone()
+        return _row_dict(row)
+
+    def list_messages(
+        self,
+        filters: Mapping[str, Any] | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        filters = filters or {}
+        clauses: list[str] = []
+        params: list[Any] = []
+        for field in (
+            "lead_id",
+            "kind",
+            "status",
+            "graph_message_id",
+            "conversation_id",
+        ):
+            if field in filters and filters[field] not in (None, ""):
+                clauses.append(f"m.{field} = ?")
+                params.append(filters[field])
+        if filters.get("domain"):
+            clauses.append("l.domain = ?")
+            params.append(_normalize_domain(str(filters["domain"])))
+        where = f" where {' and '.join(clauses)}" if clauses else ""
+        params.append(max(0, min(int(limit), 500)))
+        with self._connect() as con:
+            rows = con.execute(
+                f"""
+                select m.*
+                from outreach_messages m
+                join outreach_leads l on l.id = m.lead_id
+                {where}
+                order by m.scheduled_at asc, m.id asc
+                limit ?
+                """,
+                params,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def has_active_contact_for_domain(
+        self,
+        domain: str,
+        *,
+        exclude_kind: str = "",
+    ) -> bool:
+        params: list[Any] = [_normalize_domain(domain)]
+        kind_clause = ""
+        if exclude_kind:
+            kind_clause = "and m.kind <> ?"
+            params.append(exclude_kind)
+        with self._connect() as con:
+            row = con.execute(
+                f"""
+                select 1
+                from outreach_messages m
+                join outreach_leads l on l.id = m.lead_id
+                where l.domain = ?
+                  and m.status in ('queued', 'sending', 'sent', 'dry_run')
+                  {kind_clause}
+                limit 1
+                """,
+                params,
+            ).fetchone()
+        return row is not None
+
+    def count_initial_scheduled_between(self, start: int, end: int) -> int:
+        with self._connect() as con:
+            row = con.execute(
+                """
+                select count(*)
+                from outreach_messages
+                where kind = 'initial'
+                  and status in ('queued', 'sending', 'sent', 'dry_run')
+                  and scheduled_at >= ? and scheduled_at < ?
+                """,
+                (int(start), int(end)),
+            ).fetchone()
+        return int(row[0])
+
+    def count_initial_sent_between(self, start: int, end: int) -> int:
+        with self._connect() as con:
+            row = con.execute(
+                """
+                select count(*)
+                from outreach_messages
+                where kind = 'initial'
+                  and status = 'sent'
+                  and sent_at >= ? and sent_at < ?
+                """,
+                (int(start), int(end)),
+            ).fetchone()
+        return int(row[0])
+
+    def lead_has_reply(self, lead_id: int) -> bool:
+        with self._connect() as con:
+            row = con.execute(
+                "select 1 from outreach_replies where lead_id = ? limit 1",
+                (int(lead_id),),
+            ).fetchone()
+        return row is not None
+
     def claim_due_messages(self, now: int, limit: int) -> list[dict[str, Any]]:
         claimed_ids: list[int] = []
         with self._connect() as con:
@@ -515,6 +629,85 @@ class OutreachStore:
                     int(message_id),
                     "sending",
                 ),
+            )
+            return cursor.rowcount == 1
+
+    def persist_graph_draft(
+        self,
+        message_id: int,
+        *,
+        graph_message_id: str,
+        conversation_id: str = "",
+    ) -> bool:
+        now = _timestamp()
+        with self._connect() as con:
+            cursor = con.execute(
+                """
+                update outreach_messages
+                set graph_message_id = ?, conversation_id = ?, updated_at = ?
+                where id = ? and status = 'sending'
+                  and (graph_message_id = '' or graph_message_id = ?)
+                """,
+                (
+                    graph_message_id,
+                    conversation_id,
+                    now,
+                    int(message_id),
+                    graph_message_id,
+                ),
+            )
+            return cursor.rowcount == 1
+
+    def set_message_status(
+        self,
+        message_id: int,
+        expected_status: str,
+        new_status: str,
+        *,
+        error: str = "",
+    ) -> bool:
+        now = _timestamp()
+        with self._connect() as con:
+            cursor = con.execute(
+                """
+                update outreach_messages
+                set status = ?, error = ?, updated_at = ?
+                where id = ? and status = ?
+                """,
+                (
+                    new_status,
+                    error,
+                    now,
+                    int(message_id),
+                    expected_status,
+                ),
+            )
+            return cursor.rowcount == 1
+
+    def set_message_error(self, message_id: int, error: str) -> bool:
+        now = _timestamp()
+        with self._connect() as con:
+            cursor = con.execute(
+                """
+                update outreach_messages
+                set error = ?, updated_at = ?
+                where id = ? and status = 'sending'
+                """,
+                (error, now, int(message_id)),
+            )
+            return cursor.rowcount == 1
+
+    def reschedule_message(self, message_id: int, scheduled_at: int) -> bool:
+        now = _timestamp()
+        with self._connect() as con:
+            cursor = con.execute(
+                """
+                update outreach_messages
+                set scheduled_at = ?, status = 'queued', error = '',
+                    updated_at = ?
+                where id = ? and status in ('queued', 'sending', 'blocked')
+                """,
+                (int(scheduled_at), now, int(message_id)),
             )
             return cursor.rowcount == 1
 
