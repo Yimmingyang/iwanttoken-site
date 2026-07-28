@@ -1165,6 +1165,33 @@
     @media (prefers-reduced-motion: reduce){
       *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
     }
+    .b2b-trial-page{min-height:100svh;background:#f6f3ec;display:grid;place-items:center;padding:92px 22px 36px}
+    .b2b-trial-header{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:18px 28px;background:rgba(246,243,236,.9);border-bottom:1px solid #ddd6c9;backdrop-filter:blur(12px)}
+    .b2b-trial-shell{width:min(820px,100%);display:grid;gap:18px}
+    .b2b-trial-card{background:#fffdf8;border:1px solid #d8d0c3;border-radius:8px;box-shadow:0 18px 48px rgba(35,31,24,.1);padding:clamp(24px,5vw,52px);display:grid;gap:24px}
+    .b2b-trial-card h1{margin:0;font-size:clamp(34px,6vw,56px);line-height:1.04;font-weight:800;letter-spacing:0;color:#161713}
+    .b2b-trial-card>p{margin:0;color:#5f625b;line-height:1.7;font-size:16px;max-width:650px}
+    .b2b-trial-value{display:flex;align-items:end;justify-content:space-between;gap:24px;padding:22px 0;border-top:1px solid #ded8cc;border-bottom:1px solid #ded8cc}
+    .b2b-trial-value span{display:block;color:#6c6c64;font-size:13px;font-weight:750;text-transform:uppercase}
+    .b2b-trial-value strong{display:block;margin-top:6px;font-size:34px;color:#174f3f}
+    .b2b-trial-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #ded8cc}
+    .b2b-trial-meta div{padding:15px;border-right:1px solid #ded8cc;min-width:0}
+    .b2b-trial-meta div:last-child{border-right:0}
+    .b2b-trial-meta span{display:block;margin-bottom:6px;color:#77766f;font-size:12px;font-weight:750;text-transform:uppercase}
+    .b2b-trial-meta b{display:block;overflow-wrap:anywhere;color:#24251f}
+    .b2b-trial-actions{display:flex;flex-wrap:wrap;gap:10px}
+    .b2b-trial-status{border-left:3px solid #174f3f;background:#f1f6f2;padding:13px 15px;color:#244c40;line-height:1.6}
+    .b2b-trial-status.error{border-color:#a3442e;background:#fbf1ee;color:#7e3020}
+    @media (max-width:640px){
+      .b2b-trial-header{padding:14px 16px}
+      .b2b-trial-page{padding:82px 14px 24px;place-items:start center}
+      .b2b-trial-card{padding:24px 18px}
+      .b2b-trial-value{align-items:flex-start;flex-direction:column}
+      .b2b-trial-meta{grid-template-columns:1fr}
+      .b2b-trial-meta div{border-right:0;border-bottom:1px solid #ded8cc}
+      .b2b-trial-meta div:last-child{border-bottom:0}
+      .b2b-trial-actions{display:grid}
+    }
   </style>
 </head>
 <body>
@@ -1205,6 +1232,100 @@
     const root=$('#root');
     let currentData=null;
     const languageNames={en:'English',zh:'\u4e2d\u6587',ru:'\u0420\u0443\u0441\u0441\u043a\u0438\u0439',fr:'Fran\u00e7ais'};
+    const b2bTrialTranslations={
+      en:{
+        title:'Your USD 5 technical trial',
+        eyebrow:'Private B2B invitation',
+        description:'Test the DeepSeek API with your own account, private API key, and request-level usage logs.',
+        amount:'USD 5',
+        amountLabel:'Trial credit',
+        company:'Company',
+        email:'Invited email',
+        expiry:'Expires',
+        signUp:'Create account',
+        signIn:'Sign in',
+        redeem:'Redeem USD 5 trial',
+        loading:'Checking your invitation...',
+        ready:'This invitation is ready. Sign in or create the matching account to redeem it.',
+        redeemed:'USD 5 trial credit has been added to your account.',
+        missing:'This trial link is incomplete. Ask your iwanttoken contact for a new invitation.',
+        expired:'This trial invitation has expired.',
+        used:'This trial invitation has already been redeemed.',
+        wrong_email:'Sign in with the email address shown on this invitation.',
+        revoked:'This trial invitation has been revoked.',
+        invalid:'This trial invitation is invalid or unavailable.',
+        retry:'Try again',
+      },
+      zh:{
+        title:'您的 USD 5 技术试用',
+        eyebrow:'B2B 专属邀请',
+        description:'使用您自己的账户、独立 API Key 和请求级用量日志测试 DeepSeek API。',
+        amount:'USD 5',
+        amountLabel:'试用额度',
+        company:'公司',
+        email:'受邀邮箱',
+        expiry:'到期时间',
+        signUp:'创建账户',
+        signIn:'登录',
+        redeem:'领取 USD 5 试用',
+        loading:'正在检查您的邀请...',
+        ready:'邀请可用。请登录或创建匹配邮箱的账户后领取。',
+        redeemed:'USD 5 试用额度已存入您的账户。',
+        missing:'试用链接不完整，请联系 iwanttoken 获取新邀请。',
+        expired:'此试用邀请已过期。',
+        used:'此试用邀请已经领取。',
+        wrong_email:'请使用邀请中显示的邮箱地址登录。',
+        revoked:'此试用邀请已撤销。',
+        invalid:'此试用邀请无效或暂不可用。',
+        retry:'重试',
+      },
+      ru:{
+        title:'Ваш технический пробный баланс USD 5',
+        eyebrow:'Персональное B2B-приглашение',
+        description:'Протестируйте DeepSeek API в своем аккаунте с личным API-ключом и журналом запросов.',
+        amount:'USD 5',
+        amountLabel:'Пробный баланс',
+        company:'Компания',
+        email:'Приглашенный email',
+        expiry:'Действует до',
+        signUp:'Создать аккаунт',
+        signIn:'Войти',
+        redeem:'Получить пробные USD 5',
+        loading:'Проверяем приглашение...',
+        ready:'Приглашение активно. Войдите или создайте аккаунт с указанным email.',
+        redeemed:'Пробные USD 5 зачислены на ваш аккаунт.',
+        missing:'Ссылка неполная. Запросите новое приглашение у iwanttoken.',
+        expired:'Срок действия приглашения истек.',
+        used:'Это приглашение уже использовано.',
+        wrong_email:'Войдите с адресом email, указанным в приглашении.',
+        revoked:'Это приглашение отозвано.',
+        invalid:'Приглашение недействительно или недоступно.',
+        retry:'Повторить',
+      },
+      fr:{
+        title:'Votre essai technique de USD 5',
+        eyebrow:'Invitation B2B privée',
+        description:'Testez l API DeepSeek avec votre compte, votre clé API privée et des journaux détaillés par requête.',
+        amount:'USD 5',
+        amountLabel:'Crédit d essai',
+        company:'Entreprise',
+        email:'Email invité',
+        expiry:'Expiration',
+        signUp:'Créer un compte',
+        signIn:'Se connecter',
+        redeem:'Activer l essai de USD 5',
+        loading:'Vérification de votre invitation...',
+        ready:'Cette invitation est active. Connectez-vous ou créez le compte correspondant.',
+        redeemed:'Le crédit d essai de USD 5 a été ajouté à votre compte.',
+        missing:'Le lien est incomplet. Demandez une nouvelle invitation à iwanttoken.',
+        expired:'Cette invitation a expiré.',
+        used:'Cette invitation a déjà été utilisée.',
+        wrong_email:'Connectez-vous avec l adresse email indiquée dans cette invitation.',
+        revoked:'Cette invitation a été révoquée.',
+        invalid:'Cette invitation est invalide ou indisponible.',
+        retry:'Réessayer',
+      },
+    };
     const iconPaths={
       activity:'<path d="M22 12h-4l-3 8-6-16-3 8H2"/>',
       chart:'<path d="M3 3v18h18"/><path d="M7 15v-5"/><path d="M12 15V7"/><path d="M17 15v-9"/>',
@@ -1609,9 +1730,83 @@ console.log(resp.choices[0].message.content);`;
       applyTranslations();
     }
 
+    function b2bTrialCopy(){
+      return b2bTrialTranslations[currentLang()]||b2bTrialTranslations.en;
+    }
+    function b2bTrialErrorState(message){
+      const value=String(message||'').toLowerCase().replace(/[\s-]+/g,'_');
+      if(value.includes('wrong')&&value.includes('email'))return 'wrong_email';
+      if(value.includes('email')&&value.includes('match'))return 'wrong_email';
+      if(value.includes('expire'))return 'expired';
+      if(value.includes('redeem')||value.includes('used'))return 'used';
+      if(value.includes('revok'))return 'revoked';
+      return 'invalid';
+    }
+    function clearB2BTrialSession(){
+      sessionStorage.removeItem('b2b_trial_code');
+      sessionStorage.removeItem('b2b_trial_email');
+      sessionStorage.removeItem('b2b_trial_company');
+    }
+    function renderB2BTrialShell(copy,content){
+      root.innerHTML=`<div class="b2b-trial-page"><header class="b2b-trial-header">${brand()}${langSelect()}</header><main class="b2b-trial-shell">${content}</main></div>`;
+      document.documentElement.lang=currentLang();
+    }
+    async function b2bTrialPage(){
+      const copy=b2bTrialCopy();
+      const queryCode=(new URLSearchParams(location.search).get('code')||'').trim();
+      if(queryCode)sessionStorage.setItem('b2b_trial_code',queryCode);
+      const trialCode=sessionStorage.getItem('b2b_trial_code')||'';
+      const renderState=(state,detail={})=>{
+        const ready=state==='ready';
+        const redeemed=state==='redeemed';
+        const statusText=copy[state]||copy.invalid;
+        const meta=ready||redeemed?`<div class="b2b-trial-meta"><div><span>${esc(copy.company)}</span><b>${esc(detail.company_name||detail.company||'-')}</b></div><div><span>${esc(copy.email)}</span><b>${esc(detail.masked_email||detail.email||'-')}</b></div><div><span>${esc(copy.expiry)}</span><b>${esc(detail.expires_at||detail.expiry||'-')}</b></div></div>`:'';
+        const actions=ready?`<div class="b2b-trial-actions">${token()?`<button class="btn primary" id="redeemB2BTrial">${esc(copy.redeem)}</button>`:`<button class="btn primary" data-go="/sign-up?trial=1">${esc(copy.signUp)}</button><button class="btn" data-go="/sign-in?next=/b2b/trial">${esc(copy.signIn)}</button>`}</div>`:state==='invalid'?`<div class="b2b-trial-actions"><button class="btn" id="retryB2BTrial">${esc(copy.retry)}</button></div>`:'';
+        renderB2BTrialShell(copy,`<section class="b2b-trial-card"><span class="eyebrow">${esc(copy.eyebrow)}</span><h1>${esc(copy.title)}</h1><p>${esc(copy.description)}</p><div class="b2b-trial-value"><div><span>${esc(copy.amountLabel)}</span><strong>USD 5</strong></div><span>USD 5 technical trial</span></div>${meta}<div class="b2b-trial-status ${ready||redeemed?'':'error'}" role="status">${esc(statusText)}</div>${actions}</section>`);
+        const retry=$('#retryB2BTrial');
+        if(retry)retry.onclick=()=>b2bTrialPage();
+        const redeem=$('#redeemB2BTrial');
+        if(redeem)redeem.onclick=async()=>{
+          redeem.disabled=true;
+          try{
+            await api('/portal/b2b-trial/redeem',{method:'POST',body:JSON.stringify({code:trialCode})});
+            clearB2BTrialSession();
+            history.replaceState(null,'','/b2b/trial');
+            renderState('redeemed',detail);
+          }catch(error){
+            renderState(b2bTrialErrorState(error.message),detail);
+          }
+        };
+      };
+      if(!trialCode){
+        renderState('missing');
+        return;
+      }
+      renderB2BTrialShell(copy,`<section class="b2b-trial-card"><span class="eyebrow">${esc(copy.eyebrow)}</span><h1>${esc(copy.title)}</h1><p>${esc(copy.loading)}</p><div class="b2b-trial-value"><div><span>${esc(copy.amountLabel)}</span><strong>USD 5</strong></div><span>USD 5 technical trial</span></div></section>`);
+      try{
+        const result=await api('/portal/b2b-trial/inspect',{method:'POST',body:JSON.stringify({code:trialCode})});
+        const detail=result.trial||result;
+        const state=String(detail.status||'ready').toLowerCase();
+        if(state!=='ready'&&state!=='active'&&state!=='valid'){
+          renderState(b2bTrialErrorState(state),detail);
+          return;
+        }
+        const inspectedEmail=String(detail.email||detail.masked_email||'');
+        sessionStorage.setItem('b2b_trial_email',inspectedEmail);
+        sessionStorage.setItem('b2b_trial_company',String(detail.company_name||detail.company||''));
+        renderState('ready',detail);
+      }catch(error){
+        renderState(b2bTrialErrorState(error.message));
+      }
+    }
+
     function authLayout(kind){
       const isSignUp=kind==='up';
       const inviteParam=(new URLSearchParams(location.search).get('ref')||'').trim().toUpperCase();
+      const trialCode=sessionStorage.getItem('b2b_trial_code')||'';
+      const inspectedTrialEmail=sessionStorage.getItem('b2b_trial_email')||'';
+      const trialEmailLocked=Boolean(trialCode&&inspectedTrialEmail&&!inspectedTrialEmail.includes('*'));
+      const trialReturn=Boolean(trialCode);
       root.innerHTML=`
       <div class="auth-page">
         <main class="auth-shell">
@@ -1626,7 +1821,7 @@ console.log(resp.choices[0].message.content);`;
             <div class="auth-title"><h1>${isSignUp?'Create an account':'Sign in'}</h1><p>${isSignUp?'Already have an account? <a href="/sign-in" data-go="/sign-in">Sign in</a>.':'Need an account? <a href="/sign-up" data-go="/sign-up">Sign up</a>.'}</p></div>
             <form class="auth-form" id="authForm">
               ${!isSignUp?'<div class="oauth-stack"><button class="btn full" type="button" disabled>Sign in with Passkey</button><div class="oauth-separator">Or continue with</div></div>':''}
-              ${isSignUp?'<div class="field"><label class="label">Username</label><input class="input" id="username" placeholder="Enter your username" autocomplete="username" required /></div><div class="field"><label class="label">Email</label><input class="input" id="email" type="email" placeholder="name@example.com" autocomplete="email" required /></div>':'<div class="field"><label class="label">Username or Email</label><input class="input" id="username" placeholder="Enter your username or email" autocomplete="username" required /></div>'}
+              ${isSignUp?`<div class="field"><label class="label">Username</label><input class="input" id="username" placeholder="Enter your username" autocomplete="username" required /></div><div class="field"><label class="label">Email</label><input class="input" id="email" type="email" placeholder="${trialEmailLocked?esc(inspectedTrialEmail):'name@example.com'}" value="${trialEmailLocked?esc(inspectedTrialEmail):''}" autocomplete="email" ${trialEmailLocked?'readonly':''} required />${trialCode&&!trialEmailLocked?`<p class="sub" style="margin:6px 0 0">${esc(b2bTrialCopy().wrong_email)} ${esc(inspectedTrialEmail)}</p>`:''}</div>`:'<div class="field"><label class="label">Username or Email</label><input class="input" id="username" placeholder="Enter your username or email" autocomplete="username" required /></div>'}
               <div class="field password-row"><label class="label">Password</label>${!isSignUp?'<a class="forgot" href="/forgot-password" data-go="/forgot-password">Forgot password?</a>':''}<input class="input" id="password" type="password" placeholder="${isSignUp?'Enter password (8-20 characters)':'Enter password'}" autocomplete="${isSignUp?'new-password':'current-password'}" required /></div>
               ${isSignUp?'<div class="field"><label class="label">Confirm password</label><input class="input" id="confirmPassword" type="password" placeholder="Confirm password" autocomplete="new-password" required /></div>':''}
               ${isSignUp?`<div class="field"><label class="label">Invite code</label><input class="input" id="inviteCode" placeholder="Optional invite code" value="${esc(inviteParam)}" autocomplete="off" /><p class="sub" style="margin:6px 0 0">${tText('If entered, the invite code must match an active code before the account is created.')}</p></div>`:''}
@@ -1648,14 +1843,20 @@ console.log(resp.choices[0].message.content);`;
           if(isSignUp){
             const password=$('#password').value;
             if(password!==$('#confirmPassword').value)throw new Error('Password confirmation does not match');
-            const data=await api('/portal/register',{method:'POST',body:JSON.stringify({username:$('#username').value.trim(),email:$('#email').value.trim(),password,invite_code:($('#inviteCode')?.value||'').trim()})});
-            setToken(data); go('/dashboard');
+            const data=await api('/portal/register',{method:'POST',body:JSON.stringify({username:$('#username').value.trim(),email:$('#email').value.trim(),password,invite_code:($('#inviteCode')?.value||'').trim(),b2b_trial_code:trialCode})});
+            setToken(data);
+            if(trialReturn){
+              if(data.trial_pending){go('/b2b/trial');return}
+              clearB2BTrialSession();
+              go('/dashboard');
+            }else go('/dashboard');
           }else{
             const data=await api('/portal/login',{method:'POST',body:JSON.stringify({username:$('#username').value.trim(),password:$('#password').value})});
             setToken(data);
             const params=new URLSearchParams(location.search);
             const buy=params.get('buy');
-            if(buy){currentData=await refreshUser();await startPackageRecharge(buy, null)}else go('/dashboard');
+            const next=params.get('next');
+            if(buy){currentData=await refreshUser();await startPackageRecharge(buy, null)}else if(next==='/b2b/trial')go('/b2b/trial');else go('/dashboard');
           }
         }catch(err){msg.textContent=err.message;msg.className='msg error';btn.disabled=false}
       };
@@ -1828,6 +2029,7 @@ console.log(resp.choices[0].message.content);`;
     }
     function render(){
       const path=location.pathname;
+      if(path==='/b2b/trial')return b2bTrialPage();
       if(path==='/sign-in')return authLayout('in');
       if(path==='/sign-up'||path==='/register')return authLayout('up');
       if(path==='/forgot-password')return resetLayout();
