@@ -13,10 +13,19 @@ import urllib.request
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import urlencode, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
+
+from outreach_api import OutreachAPI
+from outreach_store import OutreachStore, init_outreach_db
+from outreach_trial import (
+    OutreachTrialService,
+    PostgresTrialCreditor,
+    TrialError,
+)
 
 SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
 RESET_SECRET = os.environ.get("PASSWORD_RESET_SECRET", SECRET or "iwanttoken-reset-local").strip()
+OUTREACH_SECRET = os.environ.get("OUTREACH_SECRET_KEY", RESET_SECRET).strip()
 RESET_TTL_SECONDS = int(os.environ.get("PASSWORD_RESET_TTL_SECONDS", "900"))
 DEBUG_RESET_CODES = os.environ.get("DEBUG_PASSWORD_RESET_CODES", "").strip().lower() in {"1", "true", "yes"}
 DB = "/home/ubuntu/stripe-fulfillment/events.sqlite3"
@@ -75,6 +84,7 @@ def default_agent_invite_codes():
 
 
 def init_db():
+    init_outreach_db(DB)
     con = sqlite3.connect(DB)
     con.execute("create table if not exists events (id text primary key, created_at integer not null)")
     con.execute(
@@ -693,6 +703,19 @@ def psql_json(sql):
     return json.loads(out) if out else []
 
 
+OUTREACH_STORE = OutreachStore(DB)
+OUTREACH_TRIAL = OutreachTrialService(
+    store=OUTREACH_STORE,
+    secret=OUTREACH_SECRET,
+    credit_trial=PostgresTrialCreditor(psql_json),
+)
+OUTREACH_API = OutreachAPI(
+    store=OUTREACH_STORE,
+    trial_service=OUTREACH_TRIAL,
+    query_json=psql_json,
+)
+
+
 def sha256_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
@@ -880,12 +903,18 @@ def portal_register(body):
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
     invite_code = body.get("invite_code") or body.get("referral_code") or body.get("ref") or ""
+    b2b_trial_code = (body.get("b2b_trial_code") or "").strip()
     if not username:
         return {"code": 400, "message": "Username is required"}
     if not email or "@" not in email:
         return {"code": 400, "message": "Valid email is required"}
     if len(password) < 8:
         return {"code": 400, "message": "Password must be at least 8 characters"}
+    if b2b_trial_code:
+        try:
+            OUTREACH_TRIAL.inspect(b2b_trial_code, email=email)
+        except TrialError:
+            return {"code": 400, "message": "Invalid or unavailable B2B trial code"}
     invite_check = validate_invite_code(invite_code)
     if invite_code and not invite_check["valid"]:
         return {"code": 400, "message": "Invalid invite code"}
@@ -898,6 +927,15 @@ def portal_register(body):
         referral = bind_referral_on_register(user_id, invite_code)
         data["data"]["user"]["username"] = username
         data["data"]["referral"] = referral
+        if b2b_trial_code:
+            try:
+                data["data"]["trial"] = OUTREACH_API.redeem_trial(
+                    {"id": user_id, "email": email, "role": "user"},
+                    {"code": b2b_trial_code},
+                )
+                data["data"]["trial_pending"] = False
+            except Exception:
+                data["data"]["trial_pending"] = True
     return data
 
 
@@ -1363,8 +1401,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_outreach_error(self, error):
+        if isinstance(error, PermissionError):
+            status = 403
+            message = "admin access required"
+        elif isinstance(error, (TrialError, ValueError)):
+            status = 400
+            message = str(error)
+        else:
+            status = 500
+            message = "request could not be completed"
+        self.send_json(status, {"code": status, "message": message})
+
     def do_GET(self):
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
+        query = parse_qs(parsed.query, keep_blank_values=False)
         if path == "/health":
             self.send_response(200)
             self.end_headers()
@@ -1384,11 +1436,72 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_json(401, {"code": 401, "message": str(e)})
             return
+        outreach_get = {
+            "/portal/admin/outreach/dashboard": OUTREACH_API.admin_dashboard,
+            "/portal/admin/outreach/leads": OUTREACH_API.admin_list_leads,
+            "/portal/admin/outreach/messages": OUTREACH_API.admin_list_messages,
+            "/portal/admin/outreach/replies": OUTREACH_API.admin_list_replies,
+            "/portal/admin/outreach/trials": OUTREACH_API.admin_list_trials,
+            "/portal/admin/outreach/analytics": OUTREACH_API.admin_analytics,
+            "/portal/admin/outreach/suppressions": OUTREACH_API.admin_list_suppressions,
+        }
+        if path in outreach_get:
+            try:
+                user = verify_user_token(self.headers.get("authorization", ""))
+            except Exception:
+                self.send_json(401, {"code": 401, "message": "authentication required"})
+                return
+            try:
+                data = outreach_get[path](user, query)
+                self.send_json(200, {"code": 0, "message": "success", "data": data})
+            except Exception as error:
+                self.send_outreach_error(error)
+            return
+        if path in {
+            "/portal/admin/outreach/lead",
+            "/portal/admin/outreach/thread",
+        }:
+            try:
+                user = verify_user_token(self.headers.get("authorization", ""))
+            except Exception:
+                self.send_json(401, {"code": 401, "message": "authentication required"})
+                return
+            try:
+                lead_id = int((query.get("lead_id") or query.get("id") or ["0"])[0])
+                if not lead_id:
+                    raise ValueError("lead_id is required")
+                if path.endswith("/lead"):
+                    data = OUTREACH_API.admin_lead_detail(user, lead_id)
+                else:
+                    data = OUTREACH_API.admin_thread(user, lead_id)
+                self.send_json(200, {"code": 0, "message": "success", "data": data})
+            except Exception as error:
+                self.send_outreach_error(error)
+            return
         self.send_response(404)
         self.end_headers()
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path == "/portal/b2b-trial/inspect":
+            try:
+                data = OUTREACH_API.inspect_trial(self.read_json())
+                self.send_json(200, {"code": 0, "message": "success", "data": data})
+            except Exception as error:
+                self.send_outreach_error(error)
+            return
+        if path == "/portal/b2b-trial/redeem":
+            try:
+                user = verify_user_token(self.headers.get("authorization", ""))
+            except Exception:
+                self.send_json(401, {"code": 401, "message": "authentication required"})
+                return
+            try:
+                data = OUTREACH_API.redeem_trial(user, self.read_json())
+                self.send_json(200, {"code": 0, "message": "success", "data": data})
+            except Exception as error:
+                self.send_outreach_error(error)
+            return
         if path == "/portal/login":
             self.send_json(200, portal_login(self.read_json()))
             return
@@ -1429,6 +1542,30 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"code": 0, "message": "success", "data": portal_admin_bind_agent_invite(user, self.read_json())})
             except Exception as e:
                 self.send_json(400, {"code": 400, "message": str(e)})
+            return
+        outreach_post = {
+            "/portal/admin/outreach/pause": OUTREACH_API.admin_pause,
+            "/portal/admin/outreach/resume": OUTREACH_API.admin_resume,
+            "/portal/admin/outreach/suppress": OUTREACH_API.admin_suppress,
+            "/portal/admin/outreach/revoke-trial": OUTREACH_API.admin_revoke_trial,
+            "/portal/admin/outreach/resend-trial": OUTREACH_API.admin_resend_trial,
+            "/portal/admin/outreach/complaint": OUTREACH_API.admin_record_complaint,
+        }
+        if path in outreach_post:
+            try:
+                user = verify_user_token(self.headers.get("authorization", ""))
+            except Exception:
+                self.send_json(401, {"code": 401, "message": "authentication required"})
+                return
+            try:
+                handler = outreach_post[path]
+                data = handler(user) if path.endswith(("/pause", "/resume")) else handler(
+                    user,
+                    self.read_json(),
+                )
+                self.send_json(200, {"code": 0, "message": "success", "data": data})
+            except Exception as error:
+                self.send_outreach_error(error)
             return
         if path != "/stripe/webhook":
             self.send_response(404)
