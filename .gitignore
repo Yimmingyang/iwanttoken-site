@@ -1,0 +1,11 @@
+.env
+*.bak*
+*.backup*
+*.before-*
+*.new-*
+*.log
+*.db
+*.sqlite*
+__pycache__/
+node_modules/
+dist/
