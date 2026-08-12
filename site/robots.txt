@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /b2b/trial
+
+Sitemap: https://iwanttoken.online/sitemap.xml
