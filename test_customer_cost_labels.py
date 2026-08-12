@@ -4,7 +4,7 @@ from pathlib import Path
 
 class CustomerCostLabelTests(unittest.TestCase):
     def test_customer_usage_uses_fee_language(self):
-        html = Path("iwanttoken-index.html").read_text(encoding="utf-8")
+        html = Path("site/index.html").read_text(encoding="utf-8")
 
         self.assertIn('"Cost":"\\u8d39\\u7528"', html)
         self.assertIn('"Total API usage cost":"API \\u7d2f\\u8ba1\\u8d39\\u7528"', html)
@@ -15,7 +15,7 @@ class CustomerCostLabelTests(unittest.TestCase):
         )
 
     def test_request_fees_use_precise_money_format(self):
-        html = Path("iwanttoken-index.html").read_text(encoding="utf-8")
+        html = Path("site/index.html").read_text(encoding="utf-8")
 
         self.assertIn("function usageMoney(v)", html)
         self.assertIn("abs<0.0001?6:abs<1?4:2", html)

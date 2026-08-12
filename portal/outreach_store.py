@@ -756,12 +756,13 @@ class OutreachStore:
         domain: str,
         reason: str,
         source: str,
+        created_at: int | None = None,
     ) -> int:
         normalized_email = _normalize_email(email)
         normalized_domain = _normalize_domain(domain)
         if not normalized_email and not normalized_domain:
             raise ValueError("email or domain is required")
-        now = _timestamp()
+        now = _timestamp() if created_at is None else int(created_at)
         with self._connect() as con:
             con.execute(
                 """

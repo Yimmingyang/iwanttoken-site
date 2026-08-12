@@ -198,6 +198,7 @@ def seed_delivery_stats(store, *, sent, bounced, now=NOW):
                 "",
                 "hard_bounce",
                 "delivery_failure_reply",
+                created_at=now,
             )
 
 
