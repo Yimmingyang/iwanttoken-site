@@ -9,3 +9,11 @@
 __pycache__/
 node_modules/
 dist/
+
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.DS_Store
